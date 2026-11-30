@@ -40,7 +40,7 @@ const DefaultBaseURL = "https://api.runpod.io"
 
 // Version is this module's release; release.yml reads this line to tag it. Bump
 // it in the same commit as the CHANGELOG.md entry.
-const Version = "2.2.0"
+const Version = "2.3.0"
 
 // Ptr returns a pointer to v, for the optional fields the generated request
 // bodies take by pointer.

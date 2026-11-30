@@ -3,7 +3,7 @@
 This file is maintained by hand, newest release first. See the Releasing
 section of [README.md](README.md) for the tagging procedure.
 
-## Unreleased
+## v2.3.0
 
 - **Behaviour change:** `transport.Retry` no longer retries POST or PATCH on
   429. A 429 does not prove a write was not applied (an API can perform the
