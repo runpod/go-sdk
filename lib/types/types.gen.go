@@ -8,6 +8,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/oapi-codegen/nullable"
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
@@ -57,6 +58,24 @@ func (e BillingBucketSize) Valid() bool {
 	case BillingBucketSizeWeek:
 		return true
 	case BillingBucketSizeYear:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BillingMode.
+const (
+	POSTPAID BillingMode = "POSTPAID"
+	PREPAID  BillingMode = "PREPAID"
+)
+
+// Valid indicates whether the value is a known member of the BillingMode enum.
+func (e BillingMode) Valid() bool {
+	switch e {
+	case POSTPAID:
+		return true
+	case PREPAID:
 		return true
 	default:
 		return false
@@ -123,6 +142,192 @@ const (
 func (e CatalogInclude) Valid() bool {
 	switch e {
 	case CatalogIncludeAvailability:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CatalogOrderBy.
+const (
+	CatalogOrderByHealth    CatalogOrderBy = "HEALTH"
+	CatalogOrderByName      CatalogOrderBy = "NAME"
+	CatalogOrderByPopular   CatalogOrderBy = "POPULAR"
+	CatalogOrderByRelevance CatalogOrderBy = "RELEVANCE"
+	CatalogOrderByUpdated   CatalogOrderBy = "UPDATED"
+)
+
+// Valid indicates whether the value is a known member of the CatalogOrderBy enum.
+func (e CatalogOrderBy) Valid() bool {
+	switch e {
+	case CatalogOrderByHealth:
+		return true
+	case CatalogOrderByName:
+		return true
+	case CatalogOrderByPopular:
+		return true
+	case CatalogOrderByRelevance:
+		return true
+	case CatalogOrderByUpdated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CatalogOrderDirection.
+const (
+	CatalogOrderDirectionAsc  CatalogOrderDirection = "ASC"
+	CatalogOrderDirectionDesc CatalogOrderDirection = "DESC"
+)
+
+// Valid indicates whether the value is a known member of the CatalogOrderDirection enum.
+func (e CatalogOrderDirection) Valid() bool {
+	switch e {
+	case CatalogOrderDirectionAsc:
+		return true
+	case CatalogOrderDirectionDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CatalogRepoDeployDefaultsComputeType.
+const (
+	CatalogRepoComputeTypeCpu CatalogRepoDeployDefaultsComputeType = "CPU"
+	CatalogRepoComputeTypeGpu CatalogRepoDeployDefaultsComputeType = "GPU"
+)
+
+// Valid indicates whether the value is a known member of the CatalogRepoDeployDefaultsComputeType enum.
+func (e CatalogRepoDeployDefaultsComputeType) Valid() bool {
+	switch e {
+	case CatalogRepoComputeTypeCpu:
+		return true
+	case CatalogRepoComputeTypeGpu:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CatalogSkillMcpSupport.
+const (
+	CatalogSkillMcpSupportFull    CatalogSkillMcpSupport = "FULL"
+	CatalogSkillMcpSupportNone    CatalogSkillMcpSupport = "NONE"
+	CatalogSkillMcpSupportPartial CatalogSkillMcpSupport = "PARTIAL"
+)
+
+// Valid indicates whether the value is a known member of the CatalogSkillMcpSupport enum.
+func (e CatalogSkillMcpSupport) Valid() bool {
+	switch e {
+	case CatalogSkillMcpSupportFull:
+		return true
+	case CatalogSkillMcpSupportNone:
+		return true
+	case CatalogSkillMcpSupportPartial:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CatalogSkillOrderBy.
+const (
+	CatalogSkillOrderByName      CatalogSkillOrderBy = "NAME"
+	CatalogSkillOrderByRelevance CatalogSkillOrderBy = "RELEVANCE"
+	CatalogSkillOrderByUpdated   CatalogSkillOrderBy = "UPDATED"
+)
+
+// Valid indicates whether the value is a known member of the CatalogSkillOrderBy enum.
+func (e CatalogSkillOrderBy) Valid() bool {
+	switch e {
+	case CatalogSkillOrderByName:
+		return true
+	case CatalogSkillOrderByRelevance:
+		return true
+	case CatalogSkillOrderByUpdated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CatalogTemplateChannel.
+const (
+	CatalogTemplateChannelAlpha   CatalogTemplateChannel = "ALPHA"
+	CatalogTemplateChannelBeta    CatalogTemplateChannel = "BETA"
+	CatalogTemplateChannelCurrent CatalogTemplateChannel = "CURRENT"
+)
+
+// Valid indicates whether the value is a known member of the CatalogTemplateChannel enum.
+func (e CatalogTemplateChannel) Valid() bool {
+	switch e {
+	case CatalogTemplateChannelAlpha:
+		return true
+	case CatalogTemplateChannelBeta:
+		return true
+	case CatalogTemplateChannelCurrent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CatalogTemplateTagChannel.
+const (
+	CatalogTemplateTagChannelAlpha      CatalogTemplateTagChannel = "ALPHA"
+	CatalogTemplateTagChannelBeta       CatalogTemplateTagChannel = "BETA"
+	CatalogTemplateTagChannelCurrent    CatalogTemplateTagChannel = "CURRENT"
+	CatalogTemplateTagChannelDeprecated CatalogTemplateTagChannel = "DEPRECATED"
+)
+
+// Valid indicates whether the value is a known member of the CatalogTemplateTagChannel enum.
+func (e CatalogTemplateTagChannel) Valid() bool {
+	switch e {
+	case CatalogTemplateTagChannelAlpha:
+		return true
+	case CatalogTemplateTagChannelBeta:
+		return true
+	case CatalogTemplateTagChannelCurrent:
+		return true
+	case CatalogTemplateTagChannelDeprecated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CatalogTemplateType.
+const (
+	CatalogTemplateTypeSingle    CatalogTemplateType = "SINGLE"
+	CatalogTemplateTypeVersioned CatalogTemplateType = "VERSIONED"
+)
+
+// Valid indicates whether the value is a known member of the CatalogTemplateType enum.
+func (e CatalogTemplateType) Valid() bool {
+	switch e {
+	case CatalogTemplateTypeSingle:
+		return true
+	case CatalogTemplateTypeVersioned:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CatalogVolumeType.
+const (
+	CatalogVolumeTypeGlobal  CatalogVolumeType = "GLOBAL"
+	CatalogVolumeTypeNetwork CatalogVolumeType = "NETWORK"
+)
+
+// Valid indicates whether the value is a known member of the CatalogVolumeType enum.
+func (e CatalogVolumeType) Valid() bool {
+	switch e {
+	case CatalogVolumeTypeGlobal:
+		return true
+	case CatalogVolumeTypeNetwork:
 		return true
 	default:
 		return false
@@ -213,6 +418,36 @@ func (e Compliance) Valid() bool {
 	case ComplianceSOC2Type2:
 		return true
 	case ComplianceSOC3Type2:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConflictCode.
+const (
+	ConflictCodeCpuConcurrencyExceeded                ConflictCode = "CPU_CONCURRENCY_EXCEEDED"
+	ConflictCodeFlashbootEndpointLimitExceeded        ConflictCode = "FLASHBOOT_ENDPOINT_LIMIT_EXCEEDED"
+	ConflictCodeGpuConcurrencyExceeded                ConflictCode = "GPU_CONCURRENCY_EXCEEDED"
+	ConflictCodeHighPerformanceGpuConcurrencyExceeded ConflictCode = "HIGH_PERFORMANCE_GPU_CONCURRENCY_EXCEEDED"
+	ConflictCodeInstantClusterNodeLimitExceeded       ConflictCode = "INSTANT_CLUSTER_NODE_LIMIT_EXCEEDED"
+	ConflictCodeNetworkVolumeSizeExceeded             ConflictCode = "NETWORK_VOLUME_SIZE_EXCEEDED"
+)
+
+// Valid indicates whether the value is a known member of the ConflictCode enum.
+func (e ConflictCode) Valid() bool {
+	switch e {
+	case ConflictCodeCpuConcurrencyExceeded:
+		return true
+	case ConflictCodeFlashbootEndpointLimitExceeded:
+		return true
+	case ConflictCodeGpuConcurrencyExceeded:
+		return true
+	case ConflictCodeHighPerformanceGpuConcurrencyExceeded:
+		return true
+	case ConflictCodeInstantClusterNodeLimitExceeded:
+		return true
+	case ConflictCodeNetworkVolumeSizeExceeded:
 		return true
 	default:
 		return false
@@ -417,6 +652,24 @@ func (e GpuManufacturer) Valid() bool {
 	case GpuManufacturerNVIDIA:
 		return true
 	case GpuManufacturerUNKNOWN:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HubProduct.
+const (
+	HubProductPod        HubProduct = "POD"
+	HubProductServerless HubProduct = "SERVERLESS"
+)
+
+// Valid indicates whether the value is a known member of the HubProduct enum.
+func (e HubProduct) Valid() bool {
+	switch e {
+	case HubProductPod:
+		return true
+	case HubProductServerless:
 		return true
 	default:
 		return false
@@ -648,6 +901,27 @@ func (e ReleaseSource) Valid() bool {
 	}
 }
 
+// Defines values for ReliabilityTier.
+const (
+	ReliabilityTierUnstable   ReliabilityTier = "UNSTABLE"
+	ReliabilityTierUnverified ReliabilityTier = "UNVERIFIED"
+	ReliabilityTierVerified   ReliabilityTier = "VERIFIED"
+)
+
+// Valid indicates whether the value is a known member of the ReliabilityTier enum.
+func (e ReliabilityTier) Valid() bool {
+	switch e {
+	case ReliabilityTierUnstable:
+		return true
+	case ReliabilityTierUnverified:
+		return true
+	case ReliabilityTierVerified:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RequestCountScalingType.
 const (
 	RequestCountScalingTypeRequestCount RequestCountScalingType = "REQUEST_COUNT"
@@ -766,6 +1040,25 @@ type Account struct {
 	Id string `json:"id"`
 }
 
+// AccountLimits defines model for AccountLimits.
+type AccountLimits struct {
+	// ServerlessWorkers Sum of workersMax across all serverless endpoints.
+	ServerlessWorkers Limit `json:"serverlessWorkers"`
+
+	// SpendRate Spend rate limit: the hourly cap checked when a Pod or serverless worker starts. The start is refused when the hourly cost of running Pods and serverless workers plus the new one's cost would exceed it.
+	SpendRate struct {
+		// Current Current spend rate in USD per hour, the same value the console shows next to the limit. It also counts storage (network volumes, stopped Pods' disks), so it can be slightly higher than what the limit is checked against.
+		//
+		// Examples: 12.4
+		Current float64 `json:"current"`
+
+		// Limit Spend rate limit in USD per hour. Null when the account has no spend rate limit (postpaid accounts).
+		//
+		// Examples: 80
+		Limit *float64 `json:"limit"`
+	} `json:"spendRate"`
+}
+
 // AuditLog One recorded action on the account.
 type AuditLog struct {
 	// Action Name of the action, as recorded at write time. Not an enum: values are free-form, mostly lower case verbs, and new actions appear without an API version change. Current writers record values such as `create`, `update`, `delete`, `rename`, `lock`, `unlock`, `start`, `reset`, `add` and `setBillingMode`.
@@ -842,6 +1135,19 @@ type AuthenticationAttemptResult struct {
 
 // AvailabilityLevel Catalog stock availability level.
 type AvailabilityLevel string
+
+// Balance defines model for Balance.
+type Balance struct {
+	// BalanceAmount Account balance in USD. On a prepaid account, new Pods and workers are refused when it runs out.
+	//
+	// Examples: 42.18
+	BalanceAmount float64 `json:"balanceAmount"`
+
+	// BillingMode PREPAID accounts spend from the balance. POSTPAID accounts are invoiced, so a low balance doesn't stop them.
+	//
+	// Examples: PREPAID
+	BillingMode BillingMode `json:"billingMode"`
+}
 
 // BaseContainerConfig Container configuration universal to every containerized resource. ContainerConfig composes it and adds `registry`; resources compose ContainerConfig.
 type BaseContainerConfig struct {
@@ -1049,6 +1355,11 @@ type BillingMetadata struct {
 	Totals BillingAmounts `json:"totals"`
 }
 
+// BillingMode PREPAID accounts spend from the balance. POSTPAID accounts are invoiced, so a low balance doesn't stop them.
+//
+// Examples: PREPAID
+type BillingMode string
+
 // BillingQuery Resolved query window and granularity (routes without a filter).
 type BillingQuery struct {
 	// BucketSize Length of each billing time bucket.
@@ -1214,8 +1525,268 @@ type BuiltinOrganizationRole struct {
 // BuiltinOrganizationRoleType Always `builtin` for this variant.
 type BuiltinOrganizationRoleType string
 
+// CatalogEnvInput An environment variable the repo reads, with its default.
+type CatalogEnvInput struct {
+	// Default The default value as a string. Null when there is none.
+	//
+	// Examples: Tongyi-MAI/Z-Image-Turbo
+	Default *string `json:"default"`
+
+	// Description Examples: Hugging Face model to load.
+	Description *string `json:"description"`
+
+	// Key Examples: MODEL_NAME
+	Key string `json:"key"`
+
+	// Required Whether the repo needs a value for this variable.
+	//
+	// Examples: true
+	Required bool `json:"required"`
+}
+
 // CatalogInclude Catalog include expansion. `AVAILABILITY` is the only supported value.
 type CatalogInclude string
+
+// CatalogOrderBy `RELEVANCE` orders by search match and is only valid with `search`. `POPULAR` orders by deploys (repos) or deployers (templates), `UPDATED` by `updatedAt`, `HEALTH` by `health.reliability` (unscored items last in either direction) and `NAME` by `name`. Ties break on `id`.
+type CatalogOrderBy string
+
+// CatalogOrderDirection Sort direction.
+type CatalogOrderDirection string
+
+// CatalogRepo A Hub repo: a GitHub repository Runpod builds into a deployable image. Read its README at `GET /v2/catalog/repos/{id}/readme`.
+type CatalogRepo struct {
+	// Category Examples: image
+	Category *string `json:"category"`
+
+	// CreatedAt Examples: 2025-03-01T00:00:00Z
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Description Empty when the repo has none.
+	//
+	// Examples: ComfyUI as a serverless API.
+	Description string `json:"description"`
+
+	// Health How reliably a catalog item deploys.
+	Health HubHealth `json:"health"`
+
+	// Id Examples: cm862p99s000008ilegk86af6
+	Id string `json:"id"`
+
+	// LatestRelease Null until a release is listed.
+	LatestRelease *CatalogRepoReleaseSummary `json:"latestRelease"`
+
+	// Name Examples: ComfyUI
+	Name string `json:"name"`
+
+	// Official Whether Runpod publishes it: true for repos owned by the `runpod-workers` GitHub organization.
+	//
+	// Examples: true
+	Official bool `json:"official"`
+
+	// Products Examples: ["SERVERLESS"]
+	Products []HubProduct `json:"products"`
+
+	// Repository The GitHub repository a Hub repo is built from.
+	Repository CatalogRepository `json:"repository"`
+	Stats      CatalogRepoStats  `json:"stats"`
+
+	// Tags Examples: ["comfyui"]
+	Tags []string `json:"tags"`
+
+	// UpdatedAt When the listed release was published.
+	//
+	// Examples: 2026-10-28T00:00:00Z
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// CatalogRepoDeployDefaults How the release deploys by default, from its `hub.json`.
+type CatalogRepoDeployDefaults struct {
+	// ComputeType Examples: GPU
+	ComputeType CatalogRepoDeployDefaultsComputeType `json:"computeType"`
+
+	// ContainerDiskInGb Null when the release doesn't set one.
+	//
+	// Examples: 20
+	ContainerDiskInGb *int `json:"containerDiskInGb"`
+
+	// Cpu The CPU flavor and vCPU count when `computeType` is `CPU`. A release that names no flavor gets `cpu3g`, and one that names no vCPU count gets 4. Null for GPU.
+	Cpu *BaseCpuConfig `json:"cpu"`
+
+	// EndpointType The endpoint `type` to create when deploying as a serverless endpoint.
+	EndpointType EndpointType      `json:"endpointType"`
+	Env          []CatalogEnvInput `json:"env"`
+
+	// GpuCompatibility The GPUs and CUDA versions a catalog item declares. Empty lists mean it declares none.
+	GpuCompatibility HubGpuCompatibility `json:"gpuCompatibility"`
+
+	// GpuCount Examples: 1
+	GpuCount int `json:"gpuCount"`
+
+	// GpuTypeIds GPU type IDs the release deploys to, as in `GET /v2/catalog/gpus`. Empty when it doesn't pin any.
+	//
+	// Examples: ["NVIDIA GeForce RTX 4090","NVIDIA L4"]
+	GpuTypeIds []string `json:"gpuTypeIds"`
+
+	// Volume The volume the release asks for. Null when it asks for none.
+	Volume *CatalogRepoVolume `json:"volume"`
+}
+
+// CatalogRepoDeployDefaultsComputeType Examples: GPU
+type CatalogRepoDeployDefaultsComputeType string
+
+// CatalogRepoDetail A repo with its license and listed release.
+type CatalogRepoDetail struct {
+	// Category Examples: image
+	Category *string `json:"category"`
+
+	// CreatedAt Examples: 2025-03-01T00:00:00Z
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Description Empty when the repo has none.
+	//
+	// Examples: ComfyUI as a serverless API.
+	Description string `json:"description"`
+
+	// Health How reliably a catalog item deploys.
+	Health HubHealth `json:"health"`
+
+	// Id Examples: cm862p99s000008ilegk86af6
+	Id            string              `json:"id"`
+	LatestRelease *CatalogRepoRelease `json:"latestRelease"`
+
+	// License Examples: MIT
+	License *string `json:"license"`
+
+	// Name Examples: ComfyUI
+	Name string `json:"name"`
+
+	// Official Whether Runpod publishes it: true for repos owned by the `runpod-workers` GitHub organization.
+	//
+	// Examples: true
+	Official bool `json:"official"`
+
+	// Products Examples: ["SERVERLESS"]
+	Products []HubProduct `json:"products"`
+
+	// Repository The GitHub repository a Hub repo is built from.
+	Repository CatalogRepository `json:"repository"`
+	Stats      CatalogRepoStats  `json:"stats"`
+
+	// Tags Examples: ["comfyui"]
+	Tags []string `json:"tags"`
+
+	// UpdatedAt When the listed release was published.
+	//
+	// Examples: 2026-10-28T00:00:00Z
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// CatalogRepoRelease The listed release, with its notes and deploy defaults.
+type CatalogRepoRelease struct {
+	// Deploy How the release deploys by default, from its `hub.json`.
+	Deploy CatalogRepoDeployDefaults `json:"deploy"`
+
+	// Deployable Whether the release has a built image to deploy.
+	//
+	// Examples: true
+	Deployable bool `json:"deployable"`
+
+	// Id Hub release ID.
+	//
+	// Examples: cm8a1b2c3000108l4d5e6f7g8
+	Id string `json:"id"`
+
+	// Image The built image. Null while the build is still running.
+	//
+	// Examples: runpod/worker-comfyui:5.4.1-base
+	Image *string `json:"image"`
+
+	// Name Examples: v5.4.1
+	Name string `json:"name"`
+
+	// Notes The release notes. Empty when there are none.
+	//
+	// Examples: Adds Flux.2 support.
+	Notes string `json:"notes"`
+
+	// ReleasedAt Examples: 2026-10-28T00:00:00Z
+	ReleasedAt time.Time `json:"releasedAt"`
+
+	// Tag Git tag.
+	//
+	// Examples: v5.4.1
+	Tag string `json:"tag"`
+}
+
+// CatalogRepoReleaseSummary The release the Hub lists for a repo.
+type CatalogRepoReleaseSummary struct {
+	// Deployable Whether the release has a built image to deploy.
+	//
+	// Examples: true
+	Deployable bool `json:"deployable"`
+
+	// Id Hub release ID.
+	//
+	// Examples: cm8a1b2c3000108l4d5e6f7g8
+	Id string `json:"id"`
+
+	// Image The built image. Null while the build is still running.
+	//
+	// Examples: runpod/worker-comfyui:5.4.1-base
+	Image *string `json:"image"`
+
+	// ReleasedAt Examples: 2026-10-28T00:00:00Z
+	ReleasedAt time.Time `json:"releasedAt"`
+
+	// Tag Git tag.
+	//
+	// Examples: v5.4.1
+	Tag string `json:"tag"`
+}
+
+// CatalogRepoStats defines model for CatalogRepoStats.
+type CatalogRepoStats struct {
+	// Deploys Examples: 41210
+	Deploys int `json:"deploys"`
+
+	// Stars GitHub stars.
+	//
+	// Examples: 812
+	Stars int `json:"stars"`
+
+	// Views Hub page views.
+	//
+	// Examples: 190455
+	Views int `json:"views"`
+}
+
+// CatalogRepoVolume A volume a release asks to have attached at deploy.
+type CatalogRepoVolume struct {
+	// Required Whether the deploy needs the volume, rather than only offering one.
+	//
+	// Examples: true
+	Required bool `json:"required"`
+
+	// Types The volume types it accepts. Never empty.
+	//
+	// Examples: ["GLOBAL","NETWORK"]
+	Types []CatalogVolumeType `json:"types"`
+}
+
+// CatalogRepository The GitHub repository a Hub repo is built from.
+type CatalogRepository struct {
+	// Name Examples: worker-comfyui
+	Name string `json:"name"`
+
+	// Owner Examples: runpod-workers
+	Owner string `json:"owner"`
+
+	// OwnerAvatarUrl Examples: https://avatars.githubusercontent.com/u/123456?v=4
+	OwnerAvatarUrl *string `json:"ownerAvatarUrl"`
+
+	// Url Examples: https://github.com/runpod-workers/worker-comfyui
+	Url string `json:"url"`
+}
 
 // CatalogResourceAvailability defines model for CatalogResourceAvailability.
 type CatalogResourceAvailability struct {
@@ -1232,6 +1803,532 @@ type CatalogResourceAvailability struct {
 	// Examples: RTX 4090
 	Name string `json:"name"`
 }
+
+// CatalogSkill A skill: a step-by-step guide, published by Runpod, that an agent follows to set up a workload. Read its README at `GET /v2/catalog/skills/{id}/readme`.
+type CatalogSkill struct {
+	// CreatedAt Examples: 2026-07-14T21:20:11Z
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Description Examples: Provisions a GPU pod, gets ComfyUI running with a checkpoint and the default text-to-image workflow, and returns a proxy URL for the web UI.
+	Description string `json:"description"`
+
+	// Id Stable skill identifier.
+	//
+	// Examples: 02-comfyui-pod
+	Id string `json:"id"`
+
+	// McpSupport Null when the skill doesn't say.
+	McpSupport *CatalogSkillMcpSupport `json:"mcpSupport"`
+
+	// Name Examples: ComfyUI server on a pod
+	Name string `json:"name"`
+
+	// Official Whether Runpod publishes it. Always true for skills.
+	//
+	// Examples: true
+	Official bool `json:"official"`
+
+	// SourceUrl Raw GitHub URL of the skill's README.
+	//
+	// Examples: https://raw.githubusercontent.com/runpod/runpod-plugins-official/main/plugins/runpod/skills/runpod/golden-paths/02-comfyui-pod/README.md
+	SourceUrl string `json:"sourceUrl"`
+
+	// Tags Lowercase kebab-case labels.
+	//
+	// Examples: ["comfyui","image-generation","pod"]
+	Tags []string `json:"tags"`
+
+	// UpdatedAt Examples: 2026-10-13T14:51:26Z
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// CatalogSkillDetail A skill with its variants.
+type CatalogSkillDetail struct {
+	// CreatedAt Examples: 2026-07-14T21:20:11Z
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Description Examples: Provisions a GPU pod, gets ComfyUI running with a checkpoint and the default text-to-image workflow, and returns a proxy URL for the web UI.
+	Description string `json:"description"`
+
+	// Id Stable skill identifier.
+	//
+	// Examples: 02-comfyui-pod
+	Id string `json:"id"`
+
+	// McpSupport Null when the skill doesn't say.
+	McpSupport *CatalogSkillMcpSupport `json:"mcpSupport"`
+
+	// Name Examples: ComfyUI server on a pod
+	Name string `json:"name"`
+
+	// Official Whether Runpod publishes it. Always true for skills.
+	//
+	// Examples: true
+	Official bool `json:"official"`
+
+	// SourceUrl Raw GitHub URL of the skill's README.
+	//
+	// Examples: https://raw.githubusercontent.com/runpod/runpod-plugins-official/main/plugins/runpod/skills/runpod/golden-paths/02-comfyui-pod/README.md
+	SourceUrl          string             `json:"sourceUrl"`
+	SupplementalSkills []CatalogSkillLink `json:"supplementalSkills"`
+
+	// Tags Lowercase kebab-case labels.
+	//
+	// Examples: ["comfyui","image-generation","pod"]
+	Tags []string `json:"tags"`
+
+	// UpdatedAt Examples: 2026-10-13T14:51:26Z
+	UpdatedAt time.Time             `json:"updatedAt"`
+	Variants  []CatalogSkillVariant `json:"variants"`
+}
+
+// CatalogSkillLink A skill or reference document the skill relies on.
+type CatalogSkillLink struct {
+	// Name Examples: Storage
+	Name string `json:"name"`
+
+	// Url Raw GitHub URL of the skill or reference document.
+	//
+	// Examples: https://raw.githubusercontent.com/runpod/runpod-plugins-official/main/plugins/runpod/skills/runpod-usage/reference/storage.md
+	Url string `json:"url"`
+}
+
+// CatalogSkillMcpSupport Whether an agent with only the Runpod MCP server can finish the skill: `FULL`, `PARTIAL`, or `NONE`.
+type CatalogSkillMcpSupport string
+
+// CatalogSkillOrderBy `RELEVANCE` orders by search match and is only valid with `search`; `UPDATED` by `updatedAt`; `NAME` by `name`. Ties break on `id`.
+type CatalogSkillOrderBy string
+
+// CatalogSkillVariant One way to follow a skill, such as using a prebuilt image or building your own. Read it at `GET /v2/catalog/skills/{id}/variants/{variantId}`.
+type CatalogSkillVariant struct {
+	// Default Whether this is the skill's default variant. At most one variant per skill is the default.
+	//
+	// Examples: true
+	Default bool `json:"default"`
+
+	// Description Examples: Deploy Runpod's official ComfyUI image. Least effort, most reliable.
+	Description *string `json:"description"`
+
+	// Id Examples: variant-b-prebuilt
+	Id string `json:"id"`
+
+	// Name Examples: Prebuilt official image
+	Name string `json:"name"`
+
+	// SourceUrl Raw GitHub URL of the variant.
+	//
+	// Examples: https://raw.githubusercontent.com/runpod/runpod-plugins-official/main/plugins/runpod/skills/runpod/golden-paths/02-comfyui-pod/variant-b-prebuilt.md
+	SourceUrl string `json:"sourceUrl"`
+}
+
+// CatalogTemplate A public template. Every `id` is deployable and resolves at `GET /v2/templates/{id}`.
+type CatalogTemplate struct {
+	// AllowedCudaVersions Acceptable CUDA versions for containers created from this template, as `major.minor`. Empty means any version. Expanded into GPU pod and serverless endpoint creates; CPU pods ignore it.
+	//
+	// Examples: []
+	AllowedCudaVersions []string `json:"allowedCudaVersions"`
+
+	// Args The container's command, as a single raw string. This is the field `entrypoint` and `cmd` encode into, exposed in its stored form.
+	//
+	// Two shapes are accepted. A bare shell string is treated as CMD and split into arguments, which is what the console's "Container start command" field writes. A JSON object of the form `{"entrypoint":[...],"cmd":[...]}` sets either or both explicitly.
+	//
+	// Responses always return both representations: `args` exactly as stored, plus the deconstructed `entrypoint` and `cmd`. Supplying `args` together with `entrypoint` or `cmd` is allowed only when they describe the same command, so a read-modify-write client can send back everything it received. Send `""` to clear, omit to leave unchanged.
+	//
+	//
+	// Examples: --model meta-llama/Llama-3-8B --max-model-len 8192, {"entrypoint":["/bin/bash","-c"],"cmd":["python -u main.py"]},
+	Args string `json:"args"`
+
+	// Category Controls how the template is grouped and filtered in the Runpod console.
+	// It does not affect hardware selection, scheduling, or billing.
+	// - `CPU`    — CPU-only workloads
+	// - `NVIDIA` — NVIDIA GPU workloads
+	// - `AMD`    — AMD GPU workloads
+	Category TemplateCategory `json:"category"`
+
+	// Cmd Container CMD in exec form. When the image defines an ENTRYPOINT, this is the argument list passed to it. Encoded into the `args` field; supplying both is allowed only when they describe the same command. Send `[]` to clear, omit to leave unchanged.
+	//
+	//
+	// Examples: ["--model","meta-llama/Llama-3-8B","--max-model-len","8192"]
+	Cmd *[]string `json:"cmd,omitempty"`
+
+	// CreatedAt Examples: 2026-10-15T16:25:38Z
+	CreatedAt time.Time `json:"createdAt"`
+
+	// CurrentVersion The line's current version. Null for `SINGLE`, and for a tag whose line has no current version.
+	//
+	// Examples: 2.7.1
+	CurrentVersion *string `json:"currentVersion"`
+
+	// Disk Container disk in GB (ephemeral, wiped on restart)
+	//
+	// Examples: 50
+	Disk int `json:"disk"`
+
+	// Entrypoint Container ENTRYPOINT in exec form, overriding the image's own. Encoded into `args` field; supplying both is allowed only when they describe the same command. Send `[]` to clear, omit to leave unchanged.
+	//
+	//
+	// Examples: ["/bin/bash","-c"]
+	Entrypoint *[]string `json:"entrypoint,omitempty"`
+
+	// Env Environment variables as key-value pairs
+	//
+	// Examples: {"JUPYTER_PASSWORD":"changeme"}
+	Env map[string]string `json:"env"`
+
+	// GpuCompatibility The GPUs and CUDA versions a catalog item declares. Empty lists mean it declares none.
+	GpuCompatibility HubGpuCompatibility `json:"gpuCompatibility"`
+
+	// Health How reliably a catalog item deploys.
+	Health HubHealth `json:"health"`
+
+	// Id Examples: tpl_abc
+	Id string `json:"id"`
+
+	// Image Docker image reference
+	//
+	// Examples: runpod/pytorch:1.0.2-cu1281-torch280-ubuntu2404
+	Image string `json:"image"`
+
+	// Mounts Storage mounts attached to a template. Templates support a single
+	// persistent mount; any `network` property is rejected with 422.
+	//
+	// PATCH semantics: omitting `mounts` or sending `{}` leaves the
+	// existing mount unchanged.
+	Mounts TemplateMounts `json:"mounts"`
+
+	// Name Examples: My PyTorch Template
+	Name string `json:"name"`
+
+	// Official Whether Runpod publishes the template.
+	//
+	// Examples: true
+	Official bool `json:"official"`
+
+	// Ports Exposed ports, formatted as port/protocol
+	//
+	// Examples: ["8888/http","22/tcp"]
+	Ports []string `json:"ports"`
+
+	// Products Examples: ["POD"]
+	Products []HubProduct `json:"products"`
+
+	// Public Whether this template is visible to other Runpod users
+	//
+	// Examples: false
+	Public bool `json:"public"`
+
+	// Registry Container registry credential ID for a private image: one of
+	// your credentials from `/v2/registries`. Leave it unset for a
+	// private Amazon ECR image. Runpod pulls those with an ECR
+	// delegation (`/v2/registries/delegations`) matched to the
+	// image's account, region and repository at pull time, so there
+	// is no delegation ID to pass here (a delegation ID is not a
+	// credential ID). A credential set here is used instead of any
+	// delegation.
+	//
+	//
+	// Examples: null
+	Registry *string `json:"registry"`
+
+	// Serverless Whether this template is for serverless workers (true) or pods (false)
+	//
+	// Examples: false
+	Serverless bool `json:"serverless"`
+
+	// StartJupyter Whether containers created from this template start JupyterLab at startup (`JUPYTER_PASSWORD` env injection).
+	//
+	// Examples: false
+	StartJupyter bool `json:"startJupyter"`
+
+	// StartSsh Whether containers created from this template get SSH access provisioned at startup (`PUBLIC_KEY` env injection).
+	//
+	// Examples: true
+	StartSsh bool `json:"startSsh"`
+
+	// Stats Unique users who deployed the template, refreshed periodically. For a `VERSIONED` item, the sum over every tag in its line.
+	Stats CatalogTemplateStats `json:"stats"`
+
+	// Type `SINGLE` is a standalone template. `VERSIONED` is a tag of a versioned template line; the list shows each line's current tags.
+	Type CatalogTemplateType `json:"type"`
+
+	// UpdatedAt When the template's content was last edited.
+	//
+	// Examples: 2026-10-30T18:19:02Z
+	UpdatedAt time.Time `json:"updatedAt"`
+
+	// Verified Whether Runpod has verified this community template.
+	//
+	// Examples: false
+	Verified bool `json:"verified"`
+
+	// VersionedTemplateId The versioned line this tag belongs to. Null for `SINGLE`.
+	//
+	// Examples: cmv9r2rer000vbcnlha8hwf9c
+	VersionedTemplateId *string `json:"versionedTemplateId"`
+}
+
+// CatalogTemplateChannel The release channel a version holds.
+type CatalogTemplateChannel string
+
+// CatalogTemplateDetail defines model for CatalogTemplateDetail.
+type CatalogTemplateDetail struct {
+	// AllowedCudaVersions Acceptable CUDA versions for containers created from this template, as `major.minor`. Empty means any version. Expanded into GPU pod and serverless endpoint creates; CPU pods ignore it.
+	//
+	// Examples: []
+	AllowedCudaVersions []string `json:"allowedCudaVersions"`
+
+	// Args The container's command, as a single raw string. This is the field `entrypoint` and `cmd` encode into, exposed in its stored form.
+	//
+	// Two shapes are accepted. A bare shell string is treated as CMD and split into arguments, which is what the console's "Container start command" field writes. A JSON object of the form `{"entrypoint":[...],"cmd":[...]}` sets either or both explicitly.
+	//
+	// Responses always return both representations: `args` exactly as stored, plus the deconstructed `entrypoint` and `cmd`. Supplying `args` together with `entrypoint` or `cmd` is allowed only when they describe the same command, so a read-modify-write client can send back everything it received. Send `""` to clear, omit to leave unchanged.
+	//
+	//
+	// Examples: --model meta-llama/Llama-3-8B --max-model-len 8192, {"entrypoint":["/bin/bash","-c"],"cmd":["python -u main.py"]},
+	Args string `json:"args"`
+
+	// Category Controls how the template is grouped and filtered in the Runpod console.
+	// It does not affect hardware selection, scheduling, or billing.
+	// - `CPU`    — CPU-only workloads
+	// - `NVIDIA` — NVIDIA GPU workloads
+	// - `AMD`    — AMD GPU workloads
+	Category TemplateCategory `json:"category"`
+
+	// Cmd Container CMD in exec form. When the image defines an ENTRYPOINT, this is the argument list passed to it. Encoded into the `args` field; supplying both is allowed only when they describe the same command. Send `[]` to clear, omit to leave unchanged.
+	//
+	//
+	// Examples: ["--model","meta-llama/Llama-3-8B","--max-model-len","8192"]
+	Cmd *[]string `json:"cmd,omitempty"`
+
+	// CreatedAt Examples: 2026-10-15T16:25:38Z
+	CreatedAt time.Time `json:"createdAt"`
+
+	// CurrentVersion The line's current version. Null for `SINGLE`, and for a tag whose line has no current version.
+	//
+	// Examples: 2.7.1
+	CurrentVersion *string `json:"currentVersion"`
+
+	// Disk Container disk in GB (ephemeral, wiped on restart)
+	//
+	// Examples: 50
+	Disk int `json:"disk"`
+
+	// Entrypoint Container ENTRYPOINT in exec form, overriding the image's own. Encoded into `args` field; supplying both is allowed only when they describe the same command. Send `[]` to clear, omit to leave unchanged.
+	//
+	//
+	// Examples: ["/bin/bash","-c"]
+	Entrypoint *[]string `json:"entrypoint,omitempty"`
+
+	// Env Environment variables as key-value pairs
+	//
+	// Examples: {"JUPYTER_PASSWORD":"changeme"}
+	Env map[string]string `json:"env"`
+
+	// GpuCompatibility The GPUs and CUDA versions a catalog item declares. Empty lists mean it declares none.
+	GpuCompatibility HubGpuCompatibility `json:"gpuCompatibility"`
+
+	// Health How reliably a catalog item deploys.
+	Health HubHealth `json:"health"`
+
+	// Id Examples: tpl_abc
+	Id string `json:"id"`
+
+	// Image Docker image reference
+	//
+	// Examples: runpod/pytorch:1.0.2-cu1281-torch280-ubuntu2404
+	Image string `json:"image"`
+
+	// Mounts Storage mounts attached to a template. Templates support a single
+	// persistent mount; any `network` property is rejected with 422.
+	//
+	// PATCH semantics: omitting `mounts` or sending `{}` leaves the
+	// existing mount unchanged.
+	Mounts TemplateMounts `json:"mounts"`
+
+	// Name Examples: My PyTorch Template
+	Name string `json:"name"`
+
+	// Official Whether Runpod publishes the template.
+	//
+	// Examples: true
+	Official bool `json:"official"`
+
+	// Ports Exposed ports, formatted as port/protocol
+	//
+	// Examples: ["8888/http","22/tcp"]
+	Ports []string `json:"ports"`
+
+	// Products Examples: ["POD"]
+	Products []HubProduct `json:"products"`
+
+	// Public Whether this template is visible to other Runpod users
+	//
+	// Examples: false
+	Public bool `json:"public"`
+
+	// Registry Container registry credential ID for a private image: one of
+	// your credentials from `/v2/registries`. Leave it unset for a
+	// private Amazon ECR image. Runpod pulls those with an ECR
+	// delegation (`/v2/registries/delegations`) matched to the
+	// image's account, region and repository at pull time, so there
+	// is no delegation ID to pass here (a delegation ID is not a
+	// credential ID). A credential set here is used instead of any
+	// delegation.
+	//
+	//
+	// Examples: null
+	Registry *string `json:"registry"`
+
+	// Serverless Whether this template is for serverless workers (true) or pods (false)
+	//
+	// Examples: false
+	Serverless bool `json:"serverless"`
+
+	// StartJupyter Whether containers created from this template start JupyterLab at startup (`JUPYTER_PASSWORD` env injection).
+	//
+	// Examples: false
+	StartJupyter bool `json:"startJupyter"`
+
+	// StartSsh Whether containers created from this template get SSH access provisioned at startup (`PUBLIC_KEY` env injection).
+	//
+	// Examples: true
+	StartSsh bool `json:"startSsh"`
+
+	// Stats Unique users who deployed the template, refreshed periodically. For a `VERSIONED` item, the sum over every tag in its line.
+	Stats CatalogTemplateStats `json:"stats"`
+
+	// Type `SINGLE` is a standalone template. `VERSIONED` is a tag of a versioned template line; the list shows each line's current tags.
+	Type CatalogTemplateType `json:"type"`
+
+	// UpdatedAt When the template's content was last edited.
+	//
+	// Examples: 2026-10-30T18:19:02Z
+	UpdatedAt time.Time `json:"updatedAt"`
+
+	// Verified Whether Runpod has verified this community template.
+	//
+	// Examples: false
+	Verified bool `json:"verified"`
+
+	// VersionedTemplateId The versioned line this tag belongs to. Null for `SINGLE`.
+	//
+	// Examples: cmv9r2rer000vbcnlha8hwf9c
+	VersionedTemplateId *string `json:"versionedTemplateId"`
+
+	// Versions A versioned line's versions, newest first, deprecated ones included. Empty for `SINGLE`.
+	Versions []CatalogTemplateVersion `json:"versions"`
+}
+
+// CatalogTemplateHubFields The Hub fields of a catalog template. A `VERSIONED` item is one tag of a versioned line: `id`, `name`, `image` and the container fields are the tag's, as `GET /v2/templates/{id}` returns them, and `versionedTemplateId` names the line.
+type CatalogTemplateHubFields struct {
+	// CreatedAt Examples: 2026-10-15T16:25:38Z
+	CreatedAt time.Time `json:"createdAt"`
+
+	// CurrentVersion The line's current version. Null for `SINGLE`, and for a tag whose line has no current version.
+	//
+	// Examples: 2.7.1
+	CurrentVersion *string `json:"currentVersion"`
+
+	// GpuCompatibility The GPUs and CUDA versions a catalog item declares. Empty lists mean it declares none.
+	GpuCompatibility HubGpuCompatibility `json:"gpuCompatibility"`
+
+	// Health How reliably a catalog item deploys.
+	Health HubHealth `json:"health"`
+
+	// Official Whether Runpod publishes the template.
+	//
+	// Examples: true
+	Official bool `json:"official"`
+
+	// Products Examples: ["POD"]
+	Products []HubProduct `json:"products"`
+
+	// Stats Unique users who deployed the template, refreshed periodically. For a `VERSIONED` item, the sum over every tag in its line.
+	Stats CatalogTemplateStats `json:"stats"`
+
+	// Type `SINGLE` is a standalone template. `VERSIONED` is a tag of a versioned template line; the list shows each line's current tags.
+	Type CatalogTemplateType `json:"type"`
+
+	// UpdatedAt When the template's content was last edited.
+	//
+	// Examples: 2026-10-30T18:19:02Z
+	UpdatedAt time.Time `json:"updatedAt"`
+
+	// Verified Whether Runpod has verified this community template.
+	//
+	// Examples: false
+	Verified bool `json:"verified"`
+
+	// VersionedTemplateId The versioned line this tag belongs to. Null for `SINGLE`.
+	//
+	// Examples: cmv9r2rer000vbcnlha8hwf9c
+	VersionedTemplateId *string `json:"versionedTemplateId"`
+}
+
+// CatalogTemplateStats Unique users who deployed the template, refreshed periodically. For a `VERSIONED` item, the sum over every tag in its line.
+type CatalogTemplateStats struct {
+	// Deployers All time.
+	//
+	// Examples: 1840
+	Deployers int `json:"deployers"`
+
+	// DeployersLast30Days Examples: 211
+	DeployersLast30Days int `json:"deployersLast30Days"`
+}
+
+// CatalogTemplateTag One deployable image of a version.
+type CatalogTemplateTag struct {
+	Channel *CatalogTemplateTagChannel `json:"channel"`
+
+	// Image Examples: runpod/rocm:1.6.0-rocm644-ubuntu2404-py312-pytorch271
+	Image string `json:"image"`
+
+	// Name Examples: ROCm 6.4.4 · Ubuntu 24.04 · 1.6.0-2.7.1
+	Name string `json:"name"`
+
+	// TemplateId Deploy with this; it resolves at `GET /v2/templates/{id}`.
+	//
+	// Examples: opvzatg7kb
+	TemplateId string `json:"templateId"`
+}
+
+// CatalogTemplateTagChannel The channel a tag holds. `DEPRECATED` once superseded.
+type CatalogTemplateTagChannel string
+
+// CatalogTemplateType `SINGLE` is a standalone template. `VERSIONED` is a tag of a versioned template line; the list shows each line's current tags.
+type CatalogTemplateType string
+
+// CatalogTemplateVersion defines model for CatalogTemplateVersion.
+type CatalogTemplateVersion struct {
+	// Changelog Empty when there is none.
+	//
+	// Examples: Template 1.6.0: ROCm 6.4.4 and PyTorch 2.7.1.
+	Changelog string `json:"changelog"`
+
+	// Channel Null once a newer version takes the channel.
+	Channel *CatalogTemplateChannel `json:"channel"`
+
+	// CreatedAt Examples: 2026-10-15T16:25:39Z
+	CreatedAt time.Time `json:"createdAt"`
+
+	// DeprecatedAt Examples: null
+	DeprecatedAt *time.Time `json:"deprecatedAt"`
+
+	// Id Examples: cmv9r2to100diufgzw2zvmr30
+	Id string `json:"id"`
+
+	// Name Examples: ROCm
+	Name string               `json:"name"`
+	Tags []CatalogTemplateTag `json:"tags"`
+
+	// Version Examples: 2.7.1
+	Version string `json:"version"`
+}
+
+// CatalogVolumeType A kind of volume a deploy can attach.
+//
+// Examples: GLOBAL
+type CatalogVolumeType string
 
 // Cloud Cloud tier.
 // - `SECURE`    — Runpod-owned datacenter hardware
@@ -1456,6 +2553,50 @@ type CodeVerifier = string
 
 // Compliance Compliance certifications.
 type Compliance string
+
+// ConflictCode Machine-readable reason the request conflicts with the account's
+// current state. Branch on this, not on `detail`, whose wording can
+// change. Retrying unchanged does not help; `detail` says what to
+// change.
+//
+// New values may be added. Treat a `code` you do not recognize as a
+// conflict you cannot resolve automatically.
+type ConflictCode string
+
+// ConflictResponse Problem body for a `409`: the standard error fields, plus `code` when
+// the conflict has a machine-readable reason. `code` is absent for the
+// other reasons a route answers `409`, such as a pod whose status does
+// not allow the action.
+type ConflictResponse struct {
+	// Code Machine-readable reason the request conflicts with the account's
+	// current state. Branch on this, not on `detail`, whose wording can
+	// change. Retrying unchanged does not help; `detail` says what to
+	// change.
+	//
+	// New values may be added. Treat a `code` you do not recognize as a
+	// conflict you cannot resolve automatically.
+	Code *ConflictCode `json:"code,omitempty"`
+
+	// Detail Human-readable explanation
+	//
+	// Examples: pod not found
+	Detail string `json:"detail"`
+
+	// Errors Individual request-validation failures.
+	//
+	// Examples: ["$: additional properties 'bogus' not allowed"]
+	Errors *[]string `json:"errors,omitempty"`
+
+	// Status HTTP status code
+	//
+	// Examples: 404
+	Status int `json:"status"`
+
+	// Title Short human-readable summary
+	//
+	// Examples: Not Found
+	Title string `json:"title"`
+}
 
 // ContainerConfig Reusable container configuration shared across templates, pods, serverless endpoints, and clusters. Adding a field here automatically propagates to all of them.
 type ContainerConfig struct {
@@ -1907,9 +3048,9 @@ type CreateEndpointRequest struct {
 	// an empty list detaches it, and an omitted list is left unchanged. Both
 	// kinds cannot be present on the endpoint at once, so to switch kinds send
 	// `[]` for one and the new list for the other in the same request. Changes
-	// apply to workers created afterwards. At most one global volume, GPU
-	// endpoints only. `network` may accompany the deprecated `networkVolumes` field
-	// only if the two agree exactly.
+	// apply to workers created afterwards. At most one global volume. `network`
+	// may accompany the deprecated `networkVolumes` field only if the two agree
+	// exactly.
 	Mounts *EndpointMountsInput `json:"mounts,omitempty"`
 
 	// Name Examples: my-inference
@@ -1971,8 +3112,18 @@ type CreateEndpointRequest struct {
 	Type    EndpointType `json:"type"`
 	Workers *struct {
 		IdleTimeout *int `json:"idleTimeout,omitempty"`
-		Max         *int `json:"max,omitempty"`
-		Min         *int `json:"min,omitempty"`
+
+		// InitTimeout Seconds a worker may take to become ready before it is terminated
+		// and replaced. In responses, the endpoint setting, or null if none is
+		// set. In PATCH, null clears the endpoint setting so the platform
+		// default applies. Changes apply to workers that start initializing
+		// after the change and do not trigger a rollout.
+		//
+		//
+		// Examples: 1800
+		InitTimeout nullable.Nullable[int] `json:"initTimeout,omitempty"`
+		Max         *int                   `json:"max,omitempty"`
+		Min         *int                   `json:"min,omitempty"`
 	} `json:"workers,omitempty"`
 }
 
@@ -2280,6 +3431,22 @@ type CreateSecretRequest struct {
 
 	// Value The secret value. Write-only — never returned by the API. Must be smaller than 16 MiB of UTF-8 text (strictly under 16,777,216 bytes).
 	Value string `json:"value"`
+}
+
+// CreateTagRequest defines model for CreateTagRequest.
+type CreateTagRequest struct {
+	// Key Tag key, 1–191 characters as sent, with at least one that is not whitespace. Leading and trailing whitespace is ignored. Keys under the reserved `runpod:` prefix, in any letter case, are rejected.
+	//
+	// Examples: env
+	Key TagKey `json:"key"`
+
+	// Resources Existing resources to attach the new tag to.
+	Resources *[]CostCenterResource `json:"resources,omitempty"`
+
+	// Value Tag value, at most 191 characters. May be empty. Stored exactly as sent, whitespace included.
+	//
+	// Examples: dev
+	Value TagValue `json:"value"`
 }
 
 // CreateTemplateRequest defines model for CreateTemplateRequest.
@@ -2669,7 +3836,27 @@ type Endpoint struct {
 	//   Configure via `env`: `PORT` (server port, default 80), `PORT_HEALTH`
 	//   (health-check port, default 80), and `HEALTH_CHECK_PATH` (path the
 	//   load balancer polls for worker health, default `/ping`).
-	Type    *EndpointType `json:"type,omitempty"`
+	Type *EndpointType `json:"type,omitempty"`
+
+	// UserId ID of the account the endpoint is stamped to. This is its
+	// creator, unless the endpoint was migrated from a team. Omitted
+	// when unknown.
+	//
+	//
+	// Examples: user_abc123
+	UserId *string `json:"userId,omitempty"`
+
+	// Version The endpoint's current worker configuration version. To see
+	// whether a worker runs an older configuration, use its
+	// `isStale`: comparing versions directly can disagree on legacy
+	// endpoints (version 1). It changes on edits that roll out new
+	// workers (image, template, compute, volumes, CUDA versions,
+	// data centers) and not on scaling, worker count or timeout
+	// edits. Omitted when unknown.
+	//
+	//
+	// Examples: 4
+	Version *int `json:"version,omitempty"`
 	Workers struct {
 		// IdleTimeout Seconds before idle workers scale down. Not applicable to queue-based
 		// endpoints scaling on `requestCount` — rejected on create/update and
@@ -2678,6 +3865,16 @@ type Endpoint struct {
 		//
 		// Examples: 5
 		IdleTimeout *int `json:"idleTimeout,omitempty"`
+
+		// InitTimeout Seconds a worker may take to become ready before it is terminated
+		// and replaced. In responses, the endpoint setting, or null if none is
+		// set. In PATCH, null clears the endpoint setting so the platform
+		// default applies. Changes apply to workers that start initializing
+		// after the change and do not trigger a rollout.
+		//
+		//
+		// Examples: 1800
+		InitTimeout nullable.Nullable[int] `json:"initTimeout"`
 
 		// Max Maximum number of workers.
 		//
@@ -2858,9 +4055,9 @@ type EndpointMounts struct {
 // an empty list detaches it, and an omitted list is left unchanged. Both
 // kinds cannot be present on the endpoint at once, so to switch kinds send
 // `[]` for one and the new list for the other in the same request. Changes
-// apply to workers created afterwards. At most one global volume, GPU
-// endpoints only. `network` may accompany the deprecated `networkVolumes` field
-// only if the two agree exactly.
+// apply to workers created afterwards. At most one global volume. `network`
+// may accompany the deprecated `networkVolumes` field only if the two agree
+// exactly.
 type EndpointMountsInput struct {
 	Global *[]EndpointMount `json:"global,omitempty"`
 
@@ -2974,6 +4171,16 @@ type EndpointWorkers struct {
 	// Examples: 5
 	IdleTimeout *int `json:"idleTimeout,omitempty"`
 
+	// InitTimeout Seconds a worker may take to become ready before it is terminated
+	// and replaced. In responses, the endpoint setting, or null if none is
+	// set. In PATCH, null clears the endpoint setting so the platform
+	// default applies. Changes apply to workers that start initializing
+	// after the change and do not trigger a rollout.
+	//
+	//
+	// Examples: 1800
+	InitTimeout nullable.Nullable[int] `json:"initTimeout,omitempty"`
+
 	// Max Maximum number of workers.
 	//
 	// Examples: 5
@@ -2987,6 +4194,11 @@ type EndpointWorkers struct {
 
 // ErrorResponse defines model for ErrorResponse.
 type ErrorResponse struct {
+	// Code Machine-readable reason for the error. Absent when there is none.
+	// Routes that set it declare which values they send; branch on
+	// `code`, not on `detail`.
+	Code *string `json:"code,omitempty"`
+
 	// Detail Human-readable explanation
 	//
 	// Examples: pod not found
@@ -3207,6 +4419,59 @@ type GpuType struct {
 	Secure bool `json:"secure"`
 }
 
+// HubGpuCompatibility The GPUs and CUDA versions a catalog item declares. Empty lists mean it declares none.
+type HubGpuCompatibility struct {
+	// AllowedCudaVersions Examples: ["12.8","12.9"]
+	AllowedCudaVersions []string `json:"allowedCudaVersions"`
+
+	// IncompatibleGpuTypeIds GPU type IDs, as in `GET /v2/catalog/gpus`.
+	//
+	// Examples: []
+	IncompatibleGpuTypeIds []string `json:"incompatibleGpuTypeIds"`
+
+	// MinCudaVersion The lowest CUDA version it runs on, applied when `allowedCudaVersions` is empty. Null when it declares none. Templates never declare one.
+	//
+	// Examples: 12.4
+	MinCudaVersion *string `json:"minCudaVersion"`
+
+	// MinVramInGb Null when it declares none. Repos never declare one.
+	//
+	// Examples: 24
+	MinVramInGb *int `json:"minVramInGb"`
+
+	// RecommendedGpuTypeIds GPU type IDs, as in `GET /v2/catalog/gpus`.
+	//
+	// Examples: ["NVIDIA GeForce RTX 4090","NVIDIA L4"]
+	RecommendedGpuTypeIds []string `json:"recommendedGpuTypeIds"`
+}
+
+// HubHealth How reliably a catalog item deploys.
+type HubHealth struct {
+	// ComputedAt When `reliability` was last computed. Null when never scored.
+	//
+	// Examples: 2026-11-04T06:00:00Z
+	ComputedAt *time.Time `json:"computedAt"`
+
+	// Reliability Share of recent deploys that reached a healthy state; 0.9 means 90%. Null until there is enough deploy history to score.
+	//
+	// Examples: 0.97
+	Reliability *float64 `json:"reliability"`
+
+	// Tier `UNVERIFIED` while `reliability` is null. Otherwise `UNSTABLE` below Runpod's cutoff for the object's kind and `VERIFIED` at or above it. Set your own bar with `minReliability`.
+	Tier ReliabilityTier `json:"tier"`
+}
+
+// HubProduct Where a catalog item deploys.
+type HubProduct string
+
+// Limit defines model for Limit.
+type Limit struct {
+	// Limit The cap. Null when the account has no limit.
+	//
+	// Examples: 10
+	Limit *int `json:"limit"`
+}
+
 // ListAuditLogsResponse defines model for ListAuditLogsResponse.
 type ListAuditLogsResponse struct {
 	AuditLogs []AuditLog `json:"auditLogs"`
@@ -3219,6 +4484,27 @@ type ListAuditLogsResponse struct {
 type ListBillingResponse struct {
 	Metadata BillingMetadata `json:"metadata"`
 	Records  []BillingRecord `json:"records"`
+}
+
+// ListCatalogReposResponse defines model for ListCatalogReposResponse.
+type ListCatalogReposResponse struct {
+	// Pagination Cursor-pagination metadata. A list response carries it only where the operation takes the `cursor` and `limit` query parameters; every other list endpoint returns its bare list. Where it is present, follow `nextCursor` while `hasNextPage` is true to walk the full result set.
+	Pagination Pagination    `json:"pagination"`
+	Repos      []CatalogRepo `json:"repos"`
+}
+
+// ListCatalogSkillsResponse defines model for ListCatalogSkillsResponse.
+type ListCatalogSkillsResponse struct {
+	// Pagination Cursor-pagination metadata. A list response carries it only where the operation takes the `cursor` and `limit` query parameters; every other list endpoint returns its bare list. Where it is present, follow `nextCursor` while `hasNextPage` is true to walk the full result set.
+	Pagination Pagination     `json:"pagination"`
+	Skills     []CatalogSkill `json:"skills"`
+}
+
+// ListCatalogTemplatesResponse defines model for ListCatalogTemplatesResponse.
+type ListCatalogTemplatesResponse struct {
+	// Pagination Cursor-pagination metadata. A list response carries it only where the operation takes the `cursor` and `limit` query parameters; every other list endpoint returns its bare list. Where it is present, follow `nextCursor` while `hasNextPage` is true to walk the full result set.
+	Pagination Pagination        `json:"pagination"`
+	Templates  []CatalogTemplate `json:"templates"`
 }
 
 // ListClusterBillingResponse Time-bucketed Cluster billing records plus metadata for the resolved query, record count, distinct cluster count, and compute totals.
@@ -3420,6 +4706,20 @@ type ListServerlessBillingResponse struct {
 	Records  []ServerlessBillingRecord `json:"records"`
 }
 
+// ListTagResourcesResponse defines model for ListTagResourcesResponse.
+type ListTagResourcesResponse struct {
+	// Pagination Cursor-pagination metadata. A list response carries it only where the operation takes the `cursor` and `limit` query parameters; every other list endpoint returns its bare list. Where it is present, follow `nextCursor` while `hasNextPage` is true to walk the full result set.
+	Pagination Pagination           `json:"pagination"`
+	Resources  []CostCenterResource `json:"resources"`
+}
+
+// ListTagsResponse defines model for ListTagsResponse.
+type ListTagsResponse struct {
+	// Pagination Cursor-pagination metadata. A list response carries it only where the operation takes the `cursor` and `limit` query parameters; every other list endpoint returns its bare list. Where it is present, follow `nextCursor` while `hasNextPage` is true to walk the full result set.
+	Pagination Pagination `json:"pagination"`
+	Tags       []Tag      `json:"tags"`
+}
+
 // ListTemplatesResponse defines model for ListTemplatesResponse.
 type ListTemplatesResponse struct {
 	// Pagination Cursor-pagination metadata. A list response carries it only where the operation takes the `cursor` and `limit` query parameters; every other list endpoint returns its bare list. Where it is present, follow `nextCursor` while `hasNextPage` is true to walk the full result set.
@@ -3455,10 +4755,10 @@ type LogSource string
 // overlap; a request that breaks one of these is rejected. To change a
 // pod's mounts after creation, see `UpdatePodMounts`.
 type Mounts struct {
-	// Global At most one global volume, on GPU and CPU pods, with no data
-	// center constraint. Combinable with `network` but not with
-	// `persistent` (rejected with 400): a persistent disk is dropped
-	// whenever a volume is attached. Same PATCH rules as `network`.
+	// Global At most one global volume, with no data center constraint.
+	// Combinable with `network` but not with `persistent` (rejected
+	// with 400): a persistent disk is dropped whenever a volume is
+	// attached. Same PATCH rules as `network`.
 	Global *[]GlobalMount `json:"global,omitempty"`
 
 	// Network Up to 4 network volumes, all in the pod's data center.
@@ -3616,8 +4916,11 @@ type NetworkVolumeBillingRecord struct {
 	TotalAmount float64 `json:"totalAmount"`
 }
 
-// Organization The authenticated caller's current organization.
+// Organization The authenticated caller's current organization. Its role and groups are the caller's membership in this organization.
 type Organization struct {
+	// Groups The caller's groups in this organization. Empty when the caller belongs to no groups.
+	Groups []OrganizationGroupRef `json:"groups"`
+
 	// Id Organization ID.
 	//
 	// Examples: org_id_abc_123
@@ -3627,6 +4930,9 @@ type Organization struct {
 	//
 	// Examples: my-org
 	Name string `json:"name"`
+
+	// Role An organization role, by ID and display name.
+	Role OrganizationRoleRef `json:"role"`
 }
 
 // OrganizationCapabilityCatalog The capabilities a custom role can grant.
@@ -4627,6 +5933,9 @@ type ReleaseDiffEntry struct {
 // - `MANUAL`    — a manual configuration change
 type ReleaseSource string
 
+// ReliabilityTier `UNVERIFIED` while `reliability` is null. Otherwise `UNSTABLE` below Runpod's cutoff for the object's kind and `VERIFIED` at or above it. Set your own bar with `minReliability`.
+type ReliabilityTier string
+
 // RequestCountScaling Scale on concurrent in-flight requests per worker. Required for
 // load-balancing endpoints; also selectable for queue-based.
 type RequestCountScaling struct {
@@ -4813,12 +6122,36 @@ type SshKeys struct {
 	Keys []string `json:"keys"`
 }
 
+// Tag defines model for Tag.
+type Tag struct {
+	// CreatedAt Examples: 2026-11-04T09:00:00Z
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Id Shared by every resource the tag is attached to.
+	//
+	// Examples: clz1x9k4a0000qw3h8s7d2f1g
+	Id string `json:"id"`
+
+	// Key Returned exactly as stored.
+	//
+	// Examples: env
+	Key string `json:"key"`
+
+	// UpdatedAt Examples: 2026-11-04T09:00:00Z
+	UpdatedAt time.Time `json:"updatedAt"`
+
+	// Value Returned exactly as stored. May be empty.
+	//
+	// Examples: dev
+	Value string `json:"value"`
+}
+
 // TagCondition defines model for TagCondition.
 type TagCondition struct {
 	// Key Tag key, 1–191 characters as sent, with at least one that is not whitespace. Leading and trailing whitespace is ignored. Keys under the reserved `runpod:` prefix, in any letter case, are rejected.
 	//
 	// Examples: env
-	Key TagFilterKey `json:"key"`
+	Key TagKey `json:"key"`
 
 	// Values Matches a tag under `key` with any one of these values, compared exactly. Omitted or empty, the condition only requires the key to be present. `""` matches a tag whose value is empty. At most 100.
 	//
@@ -4826,10 +6159,10 @@ type TagCondition struct {
 	Values *[]string `json:"values,omitempty"`
 }
 
-// TagFilterKey Tag key, 1–191 characters as sent, with at least one that is not whitespace. Leading and trailing whitespace is ignored. Keys under the reserved `runpod:` prefix, in any letter case, are rejected.
+// TagKey Tag key, 1–191 characters as sent, with at least one that is not whitespace. Leading and trailing whitespace is ignored. Keys under the reserved `runpod:` prefix, in any letter case, are rejected.
 //
 // Examples: env
-type TagFilterKey = string
+type TagKey = string
 
 // TagReference defines model for TagReference.
 type TagReference struct {
@@ -4846,6 +6179,11 @@ type TagReference struct {
 	// Examples: dev
 	Value string `json:"value"`
 }
+
+// TagValue Tag value, at most 191 characters. May be empty. Stored exactly as sent, whitespace included.
+//
+// Examples: dev
+type TagValue = string
 
 // Template defines model for Template.
 type Template struct {
@@ -4957,7 +6295,7 @@ type Template struct {
 // - `AMD`    — AMD GPU workloads
 type TemplateCategory string
 
-// TemplateList A bare list of templates. `GET /v2/catalog/templates` returns it as-is (the catalog is a capped, curated set); `GET /v2/templates` composes it with the pagination block via ListTemplatesResponse.
+// TemplateList A bare list of templates. `GET /v2/templates` composes it with the pagination block via ListTemplatesResponse.
 type TemplateList struct {
 	Templates []Template `json:"templates"`
 }
@@ -5144,9 +6482,9 @@ type UpdateEndpointRequest struct {
 	// an empty list detaches it, and an omitted list is left unchanged. Both
 	// kinds cannot be present on the endpoint at once, so to switch kinds send
 	// `[]` for one and the new list for the other in the same request. Changes
-	// apply to workers created afterwards. At most one global volume, GPU
-	// endpoints only. `network` may accompany the deprecated `networkVolumes` field
-	// only if the two agree exactly.
+	// apply to workers created afterwards. At most one global volume. `network`
+	// may accompany the deprecated `networkVolumes` field only if the two agree
+	// exactly.
 	Mounts *EndpointMountsInput `json:"mounts,omitempty"`
 	Name   *string              `json:"name,omitempty"`
 
@@ -5387,6 +6725,15 @@ type UpdatePodRequest struct {
 	TemplateId *string `json:"templateId,omitempty"`
 }
 
+// UpdateRegistryRequest defines model for UpdateRegistryRequest.
+type UpdateRegistryRequest struct {
+	// Password New registry password (write-only, not returned in responses)
+	Password string `json:"password"`
+
+	// Username Registry username to store with the new password (write-only, not returned in responses)
+	Username string `json:"username"`
+}
+
 // UpdateSecretRequest Only the provided fields are updated; at least one field is required.
 // The secret's `name` is immutable.
 type UpdateSecretRequest struct {
@@ -5409,6 +6756,19 @@ type UpdateSshKeysRequest struct {
 	//
 	// Examples: ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILXGDN/SclOozk1xsDztpmhGiKkkrfQB9SKoO8dSIQQZ me@example.com"]
 	Keys []string `json:"keys"`
+}
+
+// UpdateTagRequest The fields to change; omitted fields are unchanged. Resources the tag is attached to stay attached.
+type UpdateTagRequest struct {
+	// Key Tag key, 1–191 characters as sent, with at least one that is not whitespace. Leading and trailing whitespace is ignored. Keys under the reserved `runpod:` prefix, in any letter case, are rejected.
+	//
+	// Examples: env
+	Key *TagKey `json:"key,omitempty"`
+
+	// Value Tag value, at most 191 characters. May be empty. Stored exactly as sent, whitespace included.
+	//
+	// Examples: dev
+	Value *TagValue `json:"value,omitempty"`
 }
 
 // UpdateTemplateRequest defines model for UpdateTemplateRequest.
@@ -5651,8 +7011,23 @@ type BillingLastN = int
 // BillingStartTime defines model for BillingStartTime.
 type BillingStartTime = time.Time
 
+// CatalogCategory defines model for CatalogCategory.
+type CatalogCategory = string
+
 // CatalogIncludeParam defines model for CatalogIncludeParam.
 type CatalogIncludeParam = []CatalogInclude
+
+// CatalogMinReliability defines model for CatalogMinReliability.
+type CatalogMinReliability = float64
+
+// CatalogProducts defines model for CatalogProducts.
+type CatalogProducts = []HubProduct
+
+// CatalogSearchQuery defines model for CatalogSearchQuery.
+type CatalogSearchQuery = string
+
+// CatalogTags defines model for CatalogTags.
+type CatalogTags = []string
 
 // CountryCodesFilter defines model for CountryCodesFilter.
 type CountryCodesFilter = []string
@@ -5697,6 +7072,12 @@ type MetricsStartTime = time.Time
 
 // MinCudaVersionFilter defines model for MinCudaVersionFilter.
 type MinCudaVersionFilter = string
+
+// MinRamPerGpuFilter defines model for MinRamPerGpuFilter.
+type MinRamPerGpuFilter = int
+
+// MinVcpuCountPerGpuFilter defines model for MinVcpuCountPerGpuFilter.
+type MinVcpuCountPerGpuFilter = int
 
 // OrganizationCapabilityFamilyFilter defines model for OrganizationCapabilityFamilyFilter.
 type OrganizationCapabilityFamilyFilter = []string

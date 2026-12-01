@@ -478,8 +478,8 @@ type ClientInterface interface {
 	// `Retry-After`. A pod whose machine has not been updated for exec yet
 	// answers `503` with `Retry-After`.
 	//
-	// `X-Team-Id` is not applied on this route: it reaches only pods owned by
-	// the caller's own account.
+	// A caller whose team or organization role lacks the Terminal permission
+	// gets `403`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -510,8 +510,8 @@ type ClientInterface interface {
 	// `Retry-After`. A pod whose machine has not been updated for exec yet
 	// answers `503` with `Retry-After`.
 	//
-	// `X-Team-Id` is not applied on this route: it reaches only pods owned by
-	// the caller's own account.
+	// A caller whose team or organization role lacks the Terminal permission
+	// gets `403`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -980,8 +980,8 @@ func (c *Client) PodAction(ctx context.Context, id string, body PodActionJSONReq
 // `Retry-After`. A pod whose machine has not been updated for exec yet
 // answers `503` with `Retry-After`.
 //
-// `X-Team-Id` is not applied on this route: it reaches only pods owned by
-// the caller's own account.
+// A caller whose team or organization role lacks the Terminal permission
+// gets `403`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -1022,8 +1022,8 @@ func (c *Client) ExecPodWithBody(ctx context.Context, id string, contentType str
 // `Retry-After`. A pod whose machine has not been updated for exec yet
 // answers `503` with `Retry-After`.
 //
-// `X-Team-Id` is not applied on this route: it reaches only pods owned by
-// the caller's own account.
+// A caller whose team or organization role lacks the Terminal permission
+// gets `403`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -2072,8 +2072,8 @@ type ClientWithResponsesInterface interface {
 	// `Retry-After`. A pod whose machine has not been updated for exec yet
 	// answers `503` with `Retry-After`.
 	//
-	// `X-Team-Id` is not applied on this route: it reaches only pods owned by
-	// the caller's own account.
+	// A caller whose team or organization role lacks the Terminal permission
+	// gets `403`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -2104,8 +2104,8 @@ type ClientWithResponsesInterface interface {
 	// `Retry-After`. A pod whose machine has not been updated for exec yet
 	// answers `503` with `Retry-After`.
 	//
-	// `X-Team-Id` is not applied on this route: it reaches only pods owned by
-	// the caller's own account.
+	// A caller whose team or organization role lacks the Terminal permission
+	// gets `403`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -2367,7 +2367,7 @@ type CreatePodResult struct {
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *externalRef0.ErrorResponse
 	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
-	ApplicationproblemJSON409 *externalRef0.ErrorResponse
+	ApplicationproblemJSON409 *externalRef0.ConflictResponse
 	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
 	ApplicationproblemJSON413 *externalRef0.ErrorResponse
 	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
@@ -2427,7 +2427,7 @@ func (r CreatePodResult) GetApplicationproblemJSON404() *externalRef0.ErrorRespo
 }
 
 // GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
-func (r CreatePodResult) GetApplicationproblemJSON409() *externalRef0.ErrorResponse {
+func (r CreatePodResult) GetApplicationproblemJSON409() *externalRef0.ConflictResponse {
 	return r.ApplicationproblemJSON409
 }
 
@@ -2958,7 +2958,7 @@ type PodActionResult struct {
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *externalRef0.ErrorResponse
 	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
-	ApplicationproblemJSON409 *externalRef0.ErrorResponse
+	ApplicationproblemJSON409 *externalRef0.ConflictResponse
 	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
 	ApplicationproblemJSON413 *externalRef0.ErrorResponse
 	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
@@ -3015,7 +3015,7 @@ func (r PodActionResult) GetApplicationproblemJSON404() *externalRef0.ErrorRespo
 }
 
 // GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
-func (r PodActionResult) GetApplicationproblemJSON409() *externalRef0.ErrorResponse {
+func (r PodActionResult) GetApplicationproblemJSON409() *externalRef0.ConflictResponse {
 	return r.ApplicationproblemJSON409
 }
 
@@ -4153,8 +4153,8 @@ func (c *ClientWithResponses) PodActionWithResponse(ctx context.Context, id stri
 // `Retry-After`. A pod whose machine has not been updated for exec yet
 // answers `503` with `Retry-After`.
 //
-// `X-Team-Id` is not applied on this route: it reaches only pods owned by
-// the caller's own account.
+// A caller whose team or organization role lacks the Terminal permission
+// gets `403`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -4191,8 +4191,8 @@ func (c *ClientWithResponses) ExecPodWithBodyWithResponse(ctx context.Context, i
 // `Retry-After`. A pod whose machine has not been updated for exec yet
 // answers `503` with `Retry-After`.
 //
-// `X-Team-Id` is not applied on this route: it reaches only pods owned by
-// the caller's own account.
+// A caller whose team or organization role lacks the Terminal permission
+// gets `403`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -4516,7 +4516,7 @@ func ParseCreatePodResult(rsp *http.Response) (*CreatePodResult, error) {
 		response.ApplicationproblemJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest externalRef0.ErrorResponse
+		var dest externalRef0.ConflictResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -5328,7 +5328,7 @@ func ParsePodActionResult(rsp *http.Response) (*PodActionResult, error) {
 		response.ApplicationproblemJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest externalRef0.ErrorResponse
+		var dest externalRef0.ConflictResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
