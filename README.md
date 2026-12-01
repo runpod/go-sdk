@@ -184,6 +184,36 @@ pacing. A generated client built directly, such as
 `signup.NewClientWithResponses` or `pods.NewClientWithResponses`, sends plain
 requests through whatever HTTP client you give it.
 
+### Waiting until a resource is ready
+
+A create, start or update returns as soon as the API accepts it: a pod reports
+`RUNNING` before its image is pulled, and an endpoint has no worker up yet. The
+`wait` package polls until the resource is usable:
+
+```go
+pod, err := wait.Pod(ctx, client.Pods, podID)
+list, err := wait.Endpoint(ctx, client.Serverless, endpointID, minWorkers)
+```
+
+- `wait.Pod` returns once the pod is `RUNNING` and its container is up. After a
+  start or restart, pass `wait.StartedAfter(t)` with the time just before the
+  call: for a while the pod still reports the previous container.
+  `wait.WithSSHProbe()` also waits for an SSH server to answer.
+- `wait.Endpoint` returns once `minWorkers` workers are up on the endpoint's
+  current configuration, so after an update it waits for the rollout. With
+  `minWorkers` 0 it returns as soon as the endpoint is readable. A worker is
+  "up" when its container runs; whether the handler serves requests is not
+  visible without sending one.
+
+Defaults: 10 minutes, a poll every 5 seconds (`WithTimeout`, `WithInterval`;
+a deadline on `ctx` also applies), and `WithProgress` reports every poll. A
+400, 401 or 403 ends the wait at once; 404, 429, 5xx and network errors are
+retried. A failed wait returns a `*wait.Error` with the resource id and the
+last state; match it with `errors.Is` against `wait.ErrTimeout`,
+`wait.ErrInterrupted`, `wait.ErrNotFound` (the resource disappeared or never
+became readable) or `wait.ErrTerminal` (a pod that is `EXITED`, `TERMINATED`
+or in `ERROR`).
+
 ## Repo layout
 
 ```
@@ -192,6 +222,7 @@ errors.go, version.go  hand-written: APIError and CheckResponse, BuildVersion
 internal/agent/        hand-written: AI-agent detection for the User-Agent
 example_test.go        hand-written: the usage example above, compiled
 transport/             hand-written: the shared retry and rate-limit RoundTrippers
+wait/                  hand-written: waits until a pod or an endpoint is ready
 legacy/                hand-written: deprecated GraphQL client, see below
 generator/             hand-written: its own module — splits the spec per tag, runs oapi-codegen
 scripts/               hand-written: the spec patch registry, its normalizer and tests
