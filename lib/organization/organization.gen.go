@@ -141,7 +141,7 @@ type ClientInterface interface {
 
 	// GetOrganization Get your current organization
 	//
-	// Returns the authenticated caller's current organization. Organization context comes from the caller's membership; no organization selector is required. Returns 404 when the caller does not belong to an organization, or 403 when organizations are unavailable to the caller.
+	// Returns the authenticated caller's current organization. Organization context comes from the caller's membership; no selector is required. Returns 404 when the caller does not belong to an organization, or 403 when organizations are unavailable to the caller.
 	//
 	// Corresponds with GET /v2/organization (the `GetOrganization` operationId).
 	GetOrganization(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -361,7 +361,7 @@ type ClientInterface interface {
 
 // GetOrganization Get your current organization
 //
-// Returns the authenticated caller's current organization. Organization context comes from the caller's membership; no organization selector is required. Returns 404 when the caller does not belong to an organization, or 403 when organizations are unavailable to the caller.
+// Returns the authenticated caller's current organization. Organization context comes from the caller's membership; no selector is required. Returns 404 when the caller does not belong to an organization, or 403 when organizations are unavailable to the caller.
 //
 // Corresponds with GET /v2/organization (the `GetOrganization` operationId).
 func (c *Client) GetOrganization(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -1854,7 +1854,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetOrganizationWithResponse Get your current organization
 	//
-	// Returns the authenticated caller's current organization. Organization context comes from the caller's membership; no organization selector is required. Returns 404 when the caller does not belong to an organization, or 403 when organizations are unavailable to the caller.
+	// Returns the authenticated caller's current organization. Organization context comes from the caller's membership; no selector is required. Returns 404 when the caller does not belong to an organization, or 403 when organizations are unavailable to the caller.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -5233,7 +5233,7 @@ func (r UpdateOrganizationUserResult) ContentType() string {
 
 // GetOrganizationWithResponse Get your current organization
 //
-// Returns the authenticated caller's current organization. Organization context comes from the caller's membership; no organization selector is required. Returns 404 when the caller does not belong to an organization, or 403 when organizations are unavailable to the caller.
+// Returns the authenticated caller's current organization. Organization context comes from the caller's membership; no selector is required. Returns 404 when the caller does not belong to an organization, or 403 when organizations are unavailable to the caller.
 //
 // Returns a wrapper object for the known response body format(s).
 //
