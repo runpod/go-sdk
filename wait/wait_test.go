@@ -329,6 +329,28 @@ func TestPod_DeadlineDuringReadKeepsLastState(t *testing.T) {
 	}
 }
 
+func TestPod_DeadlineDuringSleepReportsElapsed(t *testing.T) {
+	// The budget runs out while the wait sleeps between polls: the error says
+	// how long it waited, not how long it had waited at the last poll.
+	clock := newClock()
+	cutSleep := func(cfg *config) {
+		cfg.sleep = func(_ context.Context, d time.Duration) error {
+			clock.t = clock.t.Add(d)
+			return context.DeadlineExceeded
+		}
+	}
+	c := podsOf(t, pod(types.PodStatusRunning, nil))
+	_, err := Pod(context.Background(), c, "pod1", clock.option(), cutSleep,
+		WithTimeout(time.Second), WithInterval(5*time.Second))
+	if !errors.Is(err, ErrTimeout) {
+		t.Fatalf("err = %v, want ErrTimeout", err)
+	}
+	want := "wait for pod pod1: timed out (after 1s); last state: image pulling or container starting"
+	if err.Error() != want {
+		t.Fatalf("Error() = %q, want %q", err.Error(), want)
+	}
+}
+
 func TestPod_SSHProbe(t *testing.T) {
 	withSSH := func(up int) reply {
 		r := pod(types.PodStatusRunning, runpod.Ptr(up))

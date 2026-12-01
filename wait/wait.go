@@ -200,6 +200,9 @@ func until(ctx context.Context, resource, id string, c *config, poll func(contex
 			return fail(last, timedOut)
 		}
 		if err := c.sleep(pollCtx, min(c.interval, remaining)); err != nil {
+			// The sleep was cut off by the deadline or a cancel: report the
+			// time actually waited, not the time of the last poll.
+			last.Elapsed = c.now().Sub(start)
 			return ctxErr(last)
 		}
 	}
