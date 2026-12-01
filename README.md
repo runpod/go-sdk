@@ -81,7 +81,7 @@ The generated request bodies take their optional fields by pointer, which is
 what `runpod.Ptr` is for: it returns a pointer to any value, so a literal
 needs no temporary variable.
 
-Seventeen operations are cursor-paginated: `Pods.ListPods`,
+Twenty-two operations are cursor-paginated: `Pods.ListPods`,
 `Pods.ListQueuedPods`, `Serverless.ListEndpoints`,
 `Serverless.ListEndpointBuilds`, `Serverless.ListEndpointReleases`,
 `Serverless.GetEndpointRequestMetrics`,
@@ -90,7 +90,9 @@ Seventeen operations are cursor-paginated: `Pods.ListPods`,
 `Clusters.ListClusters`, `NetworkVolumes.ListNetworkVolumes`,
 `GlobalVolumes.ListGlobalVolumes`, `CostCenters.ListCostCenters`,
 `CostCenters.ListCostCenterResources`, `Organization.ListOrganizationGroups`,
-`Organization.ListOrganizationGroupMembers` and `AuditLogs.ListAuditLogs`. The
+`Organization.ListOrganizationGroupMembers`, `AuditLogs.ListAuditLogs`,
+`Catalog.ListPublicTemplates`, `Catalog.ListCatalogSkills`,
+`Catalog.ListCatalogRepos`, `Tags.ListTags` and `Tags.ListTagResources`. The
 three metrics reads page over time buckets, not over a list. Their `limit`
 is a page size, not a cap you can leave off: omit it and you get 1000 items, or
 100 for the builds list and the two organization group lists, and 200 for the
@@ -115,10 +117,11 @@ for {
 
 `example_test.go` compiles this block too. A cursor is opaque and belongs to
 the operation and parameters that issued it; a foreign or malformed one comes
-back 422. Every other list operation — the billing reads, the catalog, a
-cluster's member pods, registries, ECR delegations, endpoint workers, account
-secrets, and the organization's users, invites and roles — returns its whole
-result in one response and carries no `pagination` block at all.
+back 422. Every other list operation — the billing reads, the GPU, CPU and
+data-center catalog reads, a cluster's member pods, registries, ECR
+delegations, endpoint workers, account secrets, and the organization's users,
+invites and roles — returns its whole result in one response and carries no
+`pagination` block at all.
 
 A list too large to answer in one response comes back 413, decoded into the
 result's `ApplicationproblemJSON413`: lower `limit` on a paginated operation,
@@ -267,8 +270,8 @@ its output byte for byte and re-running it over the vendored spec changes
 nothing; `task spec-test` asserts exactly that. Registered patches today, in the
 order they run: placeholder AWS account ids in examples, the post-rebrand `Runpod` casing in
 prose (identifiers, URLs and wire values keep theirs), `x-enum-varnames` on
-every enum, public-description cleanups (including the two pagination
-sentences the schemas contradict), the top-level `Clusters` tag entry the
+every enum, public-description cleanups (including the pagination
+sentence the schemas contradict), the top-level `Clusters` tag entry the
 served spec omits while six operations carry the tag, and a neutral password in
 the container-env example. oapi-codegen is version-pinned through the `tool`
 directive in `generator/go.mod`.

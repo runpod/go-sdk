@@ -6006,6 +6006,7 @@ components:
       examples: [day]
     BillingMode:
       type: string
+      x-enum-varnames: [BillingModePrepaid, BillingModePostpaid]
       enum: [PREPAID, POSTPAID]
       description: PREPAID accounts spend from the balance. POSTPAID accounts are invoiced, so a low balance
         doesn't stop them.

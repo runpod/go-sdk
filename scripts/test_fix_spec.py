@@ -224,6 +224,11 @@ class VendoredSpec(unittest.TestCase):
                 "listOrganizationGroups",
                 "listOrganizationGroupMembers",
                 "listAuditLogs",
+                "listPublicTemplates",
+                "listCatalogSkills",
+                "listCatalogRepos",
+                "listTags",
+                "listTagResources",
             },
             "the set of paged operations moved — re-derive the README's paging paragraph too",
         )

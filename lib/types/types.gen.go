@@ -66,16 +66,16 @@ func (e BillingBucketSize) Valid() bool {
 
 // Defines values for BillingMode.
 const (
-	POSTPAID BillingMode = "POSTPAID"
-	PREPAID  BillingMode = "PREPAID"
+	BillingModePostpaid BillingMode = "POSTPAID"
+	BillingModePrepaid  BillingMode = "PREPAID"
 )
 
 // Valid indicates whether the value is a known member of the BillingMode enum.
 func (e BillingMode) Valid() bool {
 	switch e {
-	case POSTPAID:
+	case BillingModePostpaid:
 		return true
-	case PREPAID:
+	case BillingModePrepaid:
 		return true
 	default:
 		return false
