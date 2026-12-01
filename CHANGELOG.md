@@ -3,7 +3,7 @@
 This file is maintained by hand, newest release first. See the Releasing
 section of [README.md](README.md) for the tagging procedure.
 
-## Unreleased
+## v2.5.0
 
 - New `wait` package: `wait.Pod` and `wait.Endpoint` block until a pod's
   container is up or an endpoint has a minimum of workers up on its current
