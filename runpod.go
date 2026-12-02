@@ -31,6 +31,7 @@ import (
 	"github.com/runpod/go-sdk/v2/lib/pods"
 	"github.com/runpod/go-sdk/v2/lib/registries"
 	"github.com/runpod/go-sdk/v2/lib/serverless"
+	"github.com/runpod/go-sdk/v2/lib/tags"
 	"github.com/runpod/go-sdk/v2/lib/templates"
 	"github.com/runpod/go-sdk/v2/transport"
 )
@@ -40,7 +41,7 @@ const DefaultBaseURL = "https://api.runpod.io"
 
 // Version is this module's release; release.yml reads this line to tag it. Bump
 // it in the same commit as the CHANGELOG.md entry.
-const Version = "2.3.0"
+const Version = "2.4.0"
 
 // Ptr returns a pointer to v, for the optional fields the generated request
 // bodies take by pointer.
@@ -80,6 +81,7 @@ type Client struct {
 	Organization   *organization.ClientWithResponses
 	AuditLogs      *auditlogs.ClientWithResponses
 	CostCenters    *costcenters.ClientWithResponses
+	Tags           *tags.ClientWithResponses
 }
 
 type options struct {
@@ -269,6 +271,10 @@ func New(opts ...Option) (*Client, error) {
 	if c.CostCenters, err = costcenters.NewClientWithResponses(o.baseURL,
 		costcenters.WithHTTPClient(o.httpClient), costcenters.WithRequestEditorFn(headers)); err != nil {
 		return nil, fmt.Errorf("runpod: cost centers client: %w", err)
+	}
+	if c.Tags, err = tags.NewClientWithResponses(o.baseURL,
+		tags.WithHTTPClient(o.httpClient), tags.WithRequestEditorFn(headers)); err != nil {
+		return nil, fmt.Errorf("runpod: tags client: %w", err)
 	}
 	return c, nil
 }

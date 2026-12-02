@@ -350,7 +350,7 @@ type ClientInterface interface {
 	// fields present in the body are changed; omitted fields are left
 	// untouched. See `UpdateEndpointRequest` for the full body.
 	//
-	// Mutable fields: `name`, `gpu`, `cpu`, `workers` (`min`/`max`),
+	// Mutable fields: `name`, `gpu`, `cpu`, `workers` (`min`/`max`/`initTimeout`),
 	// `scaling` (`type`/`value`/`idleTimeout`), `dataCenterIds`,
 	// `networkVolumes`, `timeout`, `flashboot`, and the
 	// container settings (`image`, `args`, `disk`, `ports`, `env`,
@@ -384,7 +384,7 @@ type ClientInterface interface {
 	// fields present in the body are changed; omitted fields are left
 	// untouched. See `UpdateEndpointRequest` for the full body.
 	//
-	// Mutable fields: `name`, `gpu`, `cpu`, `workers` (`min`/`max`),
+	// Mutable fields: `name`, `gpu`, `cpu`, `workers` (`min`/`max`/`initTimeout`),
 	// `scaling` (`type`/`value`/`idleTimeout`), `dataCenterIds`,
 	// `networkVolumes`, `timeout`, `flashboot`, and the
 	// container settings (`image`, `args`, `disk`, `ports`, `env`,
@@ -766,7 +766,7 @@ func (c *Client) GetEndpoint(ctx context.Context, id string, reqEditors ...Reque
 // fields present in the body are changed; omitted fields are left
 // untouched. See `UpdateEndpointRequest` for the full body.
 //
-// Mutable fields: `name`, `gpu`, `cpu`, `workers` (`min`/`max`),
+// Mutable fields: `name`, `gpu`, `cpu`, `workers` (`min`/`max`/`initTimeout`),
 // `scaling` (`type`/`value`/`idleTimeout`), `dataCenterIds`,
 // `networkVolumes`, `timeout`, `flashboot`, and the
 // container settings (`image`, `args`, `disk`, `ports`, `env`,
@@ -810,7 +810,7 @@ func (c *Client) UpdateEndpointWithBody(ctx context.Context, id string, contentT
 // fields present in the body are changed; omitted fields are left
 // untouched. See `UpdateEndpointRequest` for the full body.
 //
-// Mutable fields: `name`, `gpu`, `cpu`, `workers` (`min`/`max`),
+// Mutable fields: `name`, `gpu`, `cpu`, `workers` (`min`/`max`/`initTimeout`),
 // `scaling` (`type`/`value`/`idleTimeout`), `dataCenterIds`,
 // `networkVolumes`, `timeout`, `flashboot`, and the
 // container settings (`image`, `args`, `disk`, `ports`, `env`,
@@ -2167,7 +2167,7 @@ type ClientWithResponsesInterface interface {
 	// fields present in the body are changed; omitted fields are left
 	// untouched. See `UpdateEndpointRequest` for the full body.
 	//
-	// Mutable fields: `name`, `gpu`, `cpu`, `workers` (`min`/`max`),
+	// Mutable fields: `name`, `gpu`, `cpu`, `workers` (`min`/`max`/`initTimeout`),
 	// `scaling` (`type`/`value`/`idleTimeout`), `dataCenterIds`,
 	// `networkVolumes`, `timeout`, `flashboot`, and the
 	// container settings (`image`, `args`, `disk`, `ports`, `env`,
@@ -2201,7 +2201,7 @@ type ClientWithResponsesInterface interface {
 	// fields present in the body are changed; omitted fields are left
 	// untouched. See `UpdateEndpointRequest` for the full body.
 	//
-	// Mutable fields: `name`, `gpu`, `cpu`, `workers` (`min`/`max`),
+	// Mutable fields: `name`, `gpu`, `cpu`, `workers` (`min`/`max`/`initTimeout`),
 	// `scaling` (`type`/`value`/`idleTimeout`), `dataCenterIds`,
 	// `networkVolumes`, `timeout`, `flashboot`, and the
 	// container settings (`image`, `args`, `disk`, `ports`, `env`,
@@ -2596,6 +2596,8 @@ type CreateEndpointResult struct {
 	ApplicationproblemJSON403 *externalRef0.ErrorResponse
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *externalRef0.ErrorResponse
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *externalRef0.ConflictResponse
 	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
 	ApplicationproblemJSON413 *externalRef0.ErrorResponse
 	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
@@ -2645,6 +2647,11 @@ func (r CreateEndpointResult) GetApplicationproblemJSON403() *externalRef0.Error
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r CreateEndpointResult) GetApplicationproblemJSON404() *externalRef0.ErrorResponse {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r CreateEndpointResult) GetApplicationproblemJSON409() *externalRef0.ConflictResponse {
+	return r.ApplicationproblemJSON409
 }
 
 // GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
@@ -2985,6 +2992,8 @@ type UpdateEndpointResult struct {
 	ApplicationproblemJSON403 *externalRef0.ErrorResponse
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *externalRef0.ErrorResponse
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *externalRef0.ConflictResponse
 	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
 	ApplicationproblemJSON413 *externalRef0.ErrorResponse
 	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
@@ -3034,6 +3043,11 @@ func (r UpdateEndpointResult) GetApplicationproblemJSON403() *externalRef0.Error
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r UpdateEndpointResult) GetApplicationproblemJSON404() *externalRef0.ErrorResponse {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r UpdateEndpointResult) GetApplicationproblemJSON409() *externalRef0.ConflictResponse {
+	return r.ApplicationproblemJSON409
 }
 
 // GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
@@ -4365,7 +4379,7 @@ func (c *ClientWithResponses) GetEndpointWithResponse(ctx context.Context, id st
 // fields present in the body are changed; omitted fields are left
 // untouched. See `UpdateEndpointRequest` for the full body.
 //
-// Mutable fields: `name`, `gpu`, `cpu`, `workers` (`min`/`max`),
+// Mutable fields: `name`, `gpu`, `cpu`, `workers` (`min`/`max`/`initTimeout`),
 // `scaling` (`type`/`value`/`idleTimeout`), `dataCenterIds`,
 // `networkVolumes`, `timeout`, `flashboot`, and the
 // container settings (`image`, `args`, `disk`, `ports`, `env`,
@@ -4405,7 +4419,7 @@ func (c *ClientWithResponses) UpdateEndpointWithBodyWithResponse(ctx context.Con
 // fields present in the body are changed; omitted fields are left
 // untouched. See `UpdateEndpointRequest` for the full body.
 //
-// Mutable fields: `name`, `gpu`, `cpu`, `workers` (`min`/`max`),
+// Mutable fields: `name`, `gpu`, `cpu`, `workers` (`min`/`max`/`initTimeout`),
 // `scaling` (`type`/`value`/`idleTimeout`), `dataCenterIds`,
 // `networkVolumes`, `timeout`, `flashboot`, and the
 // container settings (`image`, `args`, `disk`, `ports`, `env`,
@@ -4887,6 +4901,13 @@ func ParseCreateEndpointResult(rsp *http.Response) (*CreateEndpointResult, error
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest externalRef0.ConflictResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
 		var dest externalRef0.ErrorResponse
@@ -5423,6 +5444,13 @@ func ParseUpdateEndpointResult(rsp *http.Response) (*UpdateEndpointResult, error
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest externalRef0.ConflictResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
 		var dest externalRef0.ErrorResponse

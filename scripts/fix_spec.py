@@ -366,6 +366,10 @@ ENUM_VARNAMES: dict[str, dict[str, str]] = {
         "HIPAA": "ComplianceHIPAA",
         "RENEWABLE": "ComplianceRenewable",
     },
+    "BillingMode": {
+        "PREPAID": "BillingModePrepaid",
+        "POSTPAID": "BillingModePostpaid",
+    },
     # Durations, so the names spell the unit out: `1m` reads as both minute and
     # month, and the bare value would generate `serverless.1m`.
     "EndpointMetricsInterval": {
@@ -531,16 +535,6 @@ DESCRIPTION_EDITS: list[tuple[tuple[str | int, ...], str, str]] = [
         " `cursor` and `limit` query parameters; every other list endpoint returns its bare list."
         " Where it is present, follow `nextCursor` while `hasNextPage` is true to walk the full"
         " result set.",
-    ),
-    (
-        ("paths", "/v2/catalog/templates", "get", "description"),
-        "At most 100 templates are returned. Cursor pagination is not yet\n"
-        "supported here; `pagination` is always the exhausted marker\n"
-        "(`nextCursor: null`, `hasNextPage: false`).",
-        "At most 100 templates are returned, and the response is the bare\n"
-        "template list: this operation is not cursor-paginated and carries no\n"
-        "`pagination` block. `GET /v2/templates` is the cursor-paged list of\n"
-        "your own templates.",
     ),
 ]
 

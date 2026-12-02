@@ -3,6 +3,32 @@
 This file is maintained by hand, newest release first. See the Releasing
 section of [README.md](README.md) for the tagging procedure.
 
+## v2.4.0
+
+Regenerated from the 2026-12-01 released REST v2 spec, the profile a production
+build serves at `/v2/openapi.yaml`: 129 operations, up from 108. Nothing was
+removed.
+
+### Added
+
+- Tags on `client.Tags` (new `lib/tags` package): `ListTags`, `CreateTag`,
+  `GetTag`, `UpdateTag`, `DeleteTag`, and `ListTagResources`,
+  `AttachTagResource`, `DetachTagResource`.
+- Catalog reads on `client.Catalog`: `ListCatalogRepos`, `GetCatalogRepo`,
+  `GetCatalogRepoReadme`, `ListCatalogSkills`, `GetCatalogSkill`,
+  `GetCatalogSkillReadme`, `GetCatalogSkillVariant`, `GetCatalogTemplate` and
+  `GetPublicTemplateReadme`.
+- `GetTemplateReadme` on `client.Templates`, `UpdateRegistry` on
+  `client.Registries`, `GetBalance` on `client.Billing` and
+  `GetAccountLimits` on `client.Account`.
+
+### Changed
+
+- The `BillingMode` constants are named `BillingModePrepaid` and
+  `BillingModePostpaid`.
+- `Catalog.ListPublicTemplates` (`GET /v2/catalog/templates`) is now
+  cursor-paginated, like the other paged lists.
+
 ## v2.3.0
 
 - **Behaviour change:** `transport.Retry` no longer retries POST or PATCH on

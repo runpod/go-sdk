@@ -29,6 +29,8 @@ x-runpod-scopes:
     levels: [read]
   billing:
     levels: [read, write]
+  tags:
+    levels: [read, write]
   catalog:
     levels: [read]
   account:
@@ -61,6 +63,9 @@ tags:
     description: Billing history and usage cost records across resource types.
   - name: Cost Centers
     description: Named labels that attribute resource spend for billing breakdowns.
+  - name: Tags
+    description: Key-value labels for organizing and filtering pods, clusters, serverless endpoints, and
+      network volumes.
   - name: Audit Logs
     description: Record of who did what to which resource on the account.
 components:
@@ -125,6 +130,24 @@ components:
                 title: Bad Request
                 status: 400
                 detail: request could not be processed
+    Readme:
+      headers:
+        RateLimit:
+          $ref: '#/components/headers/RateLimit'
+        RateLimit-Policy:
+          $ref: '#/components/headers/RateLimit-Policy'
+      description: The README, as Markdown.
+      content:
+        text/markdown; charset=utf-8:
+          schema:
+            type: string
+          examples:
+            readme:
+              summary: Successful response
+              value: |
+                # PyTorch 2.8
+
+                JupyterLab on port 8888.
     NotFoundError:
       headers:
         RateLimit:
@@ -254,6 +277,24 @@ components:
                 title: Too Many Requests
                 status: 429
                 detail: rate limit exceeded for the minute window
+    SkillVariant:
+      headers:
+        RateLimit:
+          $ref: '#/components/headers/RateLimit'
+        RateLimit-Policy:
+          $ref: '#/components/headers/RateLimit-Policy'
+      description: The variant's steps, as Markdown.
+      content:
+        text/markdown; charset=utf-8:
+          schema:
+            type: string
+          examples:
+            variant:
+              summary: Successful response
+              value: |
+                # Prebuilt image
+
+                1. Create a pod from the ComfyUI template.
   headers:
     RateLimit:
       description: Live quota state for the caller, per the IETF ratelimit-headers draft.
@@ -359,6 +400,75 @@ components:
         minimum: 1
         maximum: 1000
       example: 50
+    CatalogSearchQuery:
+      name: search
+      in: query
+      required: false
+      description: Search text, matched case-insensitively. Every word must match. A skill matches on
+        its name, description and tags; a repo also on its GitHub owner and name; a template on its name
+        and image, and a versioned template's tag also on its line's name and description. Enables `orderBy=RELEVANCE`,
+        which becomes the default order.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
+      example: comfyui
+    CatalogProducts:
+      name: product
+      in: query
+      required: false
+      description: Only return items that deploy to one of these products. Comma-separated.
+      style: form
+      explode: false
+      schema:
+        type: array
+        items:
+          $ref: '#/components/schemas/HubProduct'
+      example: [SERVERLESS]
+    CatalogMinReliability:
+      name: minReliability
+      in: query
+      required: false
+      description: Only return items whose `health.reliability` is at least this value. Unscored items
+        are excluded when this is set.
+      schema:
+        type: number
+        format: double
+        minimum: 0
+        maximum: 1
+      example: 0.9
+    CatalogOrderDirection:
+      name: orderDirection
+      in: query
+      required: false
+      description: Sort direction. Defaults to `ASC` for `orderBy=NAME` and `DESC` otherwise.
+      schema:
+        $ref: '#/components/schemas/CatalogOrderDirection'
+      example: DESC
+    CatalogCategory:
+      name: category
+      in: query
+      required: false
+      description: Only return items in this category, matched exactly and case-insensitively.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 100
+      example: image
+    CatalogTags:
+      name: tags
+      in: query
+      required: false
+      description: Only return items carrying every one of these tags, matched exactly and case-insensitively.
+        Comma-separated.
+      style: form
+      explode: false
+      schema:
+        type: array
+        items:
+          type: string
+          minLength: 1
+      example: [comfyui, image]
     ResourceFilters:
       name: filters
       in: query
@@ -587,6 +697,29 @@ components:
         type: string
         pattern: ^\d+(\.\d+)?$
       example: '12.1'
+    MinVcpuCountPerGpuFilter:
+      name: minVcpuCountPerGpu
+      in: query
+      required: false
+      description: Minimum host vCPUs per GPU for availability filtering, multiplied by `count` to match
+        pod create's placement. Requires include=AVAILABILITY (400 otherwise).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 4096
+      example: 8
+    MinRamPerGpuFilter:
+      name: minRamPerGpu
+      in: query
+      required: false
+      description: Minimum host system RAM (GB) per GPU for availability filtering, multiplied by `count`
+        to match pod create's placement. This is host RAM, not the GPU VRAM in `memory`. Requires include=AVAILABILITY
+        (400 otherwise).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 65536
+      example: 100
     CpuProductFilter:
       name: product
       in: query
@@ -656,8 +789,9 @@ components:
   schemas:
     Organization:
       type: object
-      description: The authenticated caller's current organization.
-      required: [id, name]
+      description: The authenticated caller's current organization. Its role and groups are the caller's
+        membership in this organization.
+      required: [id, name, role, groups]
       properties:
         id:
           type: string
@@ -667,6 +801,13 @@ components:
           type: string
           description: Organization name.
           examples: [my-org]
+        role:
+          $ref: '#/components/schemas/OrganizationRoleRef'
+        groups:
+          type: array
+          description: The caller's groups in this organization. Empty when the caller belongs to no groups.
+          items:
+            $ref: '#/components/schemas/OrganizationGroupRef'
     OrganizationInvite:
       type: object
       description: A pending invitation to join the caller's organization. An invite stops being listed
@@ -1234,10 +1375,10 @@ components:
               type: array
               maxItems: 1
               description: |
-                At most one global volume, on GPU and CPU pods, with no data
-                center constraint. Combinable with `network` but not with
-                `persistent` (rejected with 400): a persistent disk is dropped
-                whenever a volume is attached. Same PATCH rules as `network`.
+                At most one global volume, with no data center constraint.
+                Combinable with `network` but not with `persistent` (rejected
+                with 400): a persistent disk is dropped whenever a volume is
+                attached. Same PATCH rules as `network`.
               items:
                 $ref: '#/components/schemas/GlobalMount'
       unevaluatedProperties: false
@@ -1844,6 +1985,21 @@ components:
             endpoints scaling on `requestCount` — rejected on create/update and
             omitted from responses for that combination.
           examples: [5]
+        initTimeout:
+          type: [integer, 'null']
+          minimum: 60
+          maximum: 14400
+          x-go-type: nullable.Nullable[int]
+          x-go-type-import:
+            path: github.com/oapi-codegen/nullable
+          x-go-type-skip-optional-pointer: true
+          description: |
+            Seconds a worker may take to become ready before it is terminated
+            and replaced. In responses, the endpoint setting, or null if none is
+            set. In PATCH, null clears the endpoint setting so the platform
+            default applies. Changes apply to workers that start initializing
+            after the change and do not trigger a rollout.
+          examples: [1800]
     QueueDelayScaling:
       type: object
       additionalProperties: false
@@ -1940,7 +2096,7 @@ components:
             workers:
               allOf:
                 - $ref: '#/components/schemas/EndpointWorkers'
-              required: [min, max]
+              required: [min, max, initTimeout]
             scaling:
               $ref: '#/components/schemas/EndpointScaling'
             dataCenterIds:
@@ -1966,6 +2122,24 @@ components:
               type: string
               format: date-time
               examples: ['2026-03-13T20:00:00Z']
+            userId:
+              type: [string, 'null']
+              description: |
+                ID of the account the endpoint is stamped to. This is its
+                creator, unless the endpoint was migrated from a team. Omitted
+                when unknown.
+              examples: [user_abc123]
+            version:
+              type: [integer, 'null']
+              description: |
+                The endpoint's current worker configuration version. To see
+                whether a worker runs an older configuration, use its
+                `isStale`: comparing versions directly can disagree on legacy
+                endpoints (version 1). It changes on edits that roll out new
+                workers (image, template, compute, volumes, CUDA versions,
+                data centers) and not on scaling, worker count or timeout
+                edits. Omitted when unknown.
+              examples: [4]
     ListEndpointsResponse:
       type: object
       required: [endpoints, pagination]
@@ -2826,6 +3000,41 @@ components:
           anyOf:
             - $ref: '#/components/schemas/PodSshEndpoint'
             - type: 'null'
+    Limit:
+      type: object
+      required: [limit]
+      properties:
+        limit:
+          type: [integer, 'null']
+          description: The cap. Null when the account has no limit.
+          examples: [10]
+    AccountLimits:
+      type: object
+      required: [spendRate, serverlessWorkers]
+      properties:
+        spendRate:
+          type: object
+          required: [limit, current]
+          description: 'Spend rate limit: the hourly cap checked when a Pod or serverless worker starts.
+            The start is refused when the hourly cost of running Pods and serverless workers plus the
+            new one''s cost would exceed it.'
+          properties:
+            limit:
+              type: [number, 'null']
+              format: double
+              description: Spend rate limit in USD per hour. Null when the account has no spend rate limit
+                (postpaid accounts).
+              examples: [80]
+            current:
+              type: number
+              format: double
+              description: Current spend rate in USD per hour, the same value the console shows next to
+                the limit. It also counts storage (network volumes, stopped Pods' disks), so it can be
+                slightly higher than what the limit is checked against.
+              examples: [12.4]
+        serverlessWorkers:
+          $ref: '#/components/schemas/Limit'
+          description: Sum of workersMax across all serverless endpoints.
     Account:
       type: object
       description: The account the API key belongs to.
@@ -4050,8 +4259,7 @@ components:
     TemplateList:
       type: object
       description: >
-        A bare list of templates. `GET /v2/catalog/templates` returns it as-is (the catalog is a capped,
-        curated set); `GET /v2/templates` composes it with the pagination block via ListTemplatesResponse.
+        A bare list of templates. `GET /v2/templates` composes it with the pagination block via ListTemplatesResponse.
       required: [templates]
       properties:
         templates:
@@ -4248,9 +4456,9 @@ components:
         an empty list detaches it, and an omitted list is left unchanged. Both
         kinds cannot be present on the endpoint at once, so to switch kinds send
         `[]` for one and the new list for the other in the same request. Changes
-        apply to workers created afterwards. At most one global volume, GPU
-        endpoints only. `network` may accompany the deprecated `networkVolumes` field
-        only if the two agree exactly.
+        apply to workers created afterwards. At most one global volume. `network`
+        may accompany the deprecated `networkVolumes` field only if the two agree
+        exactly.
       properties:
         network:
           type: array
@@ -4292,6 +4500,21 @@ components:
           minLength: 1
           maxLength: 191
           description: Registry username (write-only, not returned in responses)
+    UpdateRegistryRequest:
+      type: object
+      additionalProperties: false
+      required: [username, password]
+      properties:
+        password:
+          type: string
+          minLength: 1
+          maxLength: 16384
+          description: New registry password (write-only, not returned in responses)
+        username:
+          type: string
+          minLength: 1
+          maxLength: 191
+          description: Registry username to store with the new password (write-only, not returned in responses)
     ListRegistriesResponse:
       type: object
       required: [registries]
@@ -4523,6 +4746,675 @@ components:
         required whenever availability is requested.
       x-enum-varnames: [ProductPod, ProductCluster, ProductServerless]
       enum: [POD, CLUSTER, SERVERLESS]
+    CatalogOrderDirection:
+      type: string
+      description: Sort direction.
+      enum: [ASC, DESC]
+      x-enum-varnames: [CatalogOrderDirectionAsc, CatalogOrderDirectionDesc]
+    HubProduct:
+      type: string
+      description: Where a catalog item deploys.
+      enum: [POD, SERVERLESS]
+      x-enum-varnames: [HubProductPod, HubProductServerless]
+    CatalogOrderBy:
+      type: string
+      description: '`RELEVANCE` orders by search match and is only valid with `search`. `POPULAR` orders
+        by deploys (repos) or deployers (templates), `UPDATED` by `updatedAt`, `HEALTH` by `health.reliability`
+        (unscored items last in either direction) and `NAME` by `name`. Ties break on `id`.'
+      enum: [RELEVANCE, POPULAR, UPDATED, HEALTH, NAME]
+      x-enum-varnames:
+        - CatalogOrderByRelevance
+        - CatalogOrderByPopular
+        - CatalogOrderByUpdated
+        - CatalogOrderByHealth
+        - CatalogOrderByName
+    CatalogTemplateType:
+      type: string
+      description: '`SINGLE` is a standalone template. `VERSIONED` is a tag of a versioned template line;
+        the list shows each line''s current tags.'
+      enum: [SINGLE, VERSIONED]
+      x-enum-varnames:
+        - CatalogTemplateTypeSingle
+        - CatalogTemplateTypeVersioned
+    CatalogTemplate:
+      description: A public template. Every `id` is deployable and resolves at `GET /v2/templates/{id}`.
+      allOf:
+        - $ref: '#/components/schemas/Template'
+        - $ref: '#/components/schemas/CatalogTemplateHubFields'
+    ListCatalogTemplatesResponse:
+      type: object
+      required: [templates, pagination]
+      properties:
+        templates:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogTemplate'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+    CatalogSkillMcpSupport:
+      type: string
+      description: 'Whether an agent with only the Runpod MCP server can finish the skill: `FULL`, `PARTIAL`,
+        or `NONE`.'
+      enum: [FULL, PARTIAL, NONE]
+      x-enum-varnames:
+        - CatalogSkillMcpSupportFull
+        - CatalogSkillMcpSupportPartial
+        - CatalogSkillMcpSupportNone
+    CatalogSkillOrderBy:
+      type: string
+      description: '`RELEVANCE` orders by search match and is only valid with `search`; `UPDATED` by `updatedAt`;
+        `NAME` by `name`. Ties break on `id`.'
+      enum: [RELEVANCE, UPDATED, NAME]
+      x-enum-varnames:
+        - CatalogSkillOrderByRelevance
+        - CatalogSkillOrderByUpdated
+        - CatalogSkillOrderByName
+    CatalogSkill:
+      type: object
+      description: 'A skill: a step-by-step guide, published by Runpod, that an agent follows to set up
+        a workload. Read its README at `GET /v2/catalog/skills/{id}/readme`.'
+      required:
+        - id
+        - name
+        - description
+        - tags
+        - mcpSupport
+        - official
+        - sourceUrl
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          description: Stable skill identifier.
+          examples: [02-comfyui-pod]
+        name:
+          type: string
+          examples: [ComfyUI server on a pod]
+        description:
+          type: string
+          examples:
+            - Provisions a GPU pod, gets ComfyUI running with a checkpoint and the default text-to-image
+              workflow, and returns a proxy URL for the web UI.
+        tags:
+          type: array
+          description: Lowercase kebab-case labels.
+          items:
+            type: string
+          examples: [[comfyui, image-generation, pod]]
+        mcpSupport:
+          description: Null when the skill doesn't say.
+          anyOf:
+            - $ref: '#/components/schemas/CatalogSkillMcpSupport'
+            - type: 'null'
+        official:
+          type: boolean
+          description: Whether Runpod publishes it. Always true for skills.
+          examples: [true]
+        sourceUrl:
+          type: string
+          format: uri
+          description: Raw GitHub URL of the skill's README.
+          examples:
+            - https://raw.githubusercontent.com/runpod/runpod-plugins-official/main/plugins/runpod/skills/runpod/golden-paths/02-comfyui-pod/README.md
+        createdAt:
+          type: string
+          format: date-time
+          examples: ['2026-07-14T21:20:11Z']
+        updatedAt:
+          type: string
+          format: date-time
+          examples: ['2026-10-13T14:51:26Z']
+    CatalogSkillVariant:
+      type: object
+      description: One way to follow a skill, such as using a prebuilt image or building your own. Read
+        it at `GET /v2/catalog/skills/{id}/variants/{variantId}`.
+      required: [id, name, description, default, sourceUrl]
+      properties:
+        id:
+          type: string
+          examples: [variant-b-prebuilt]
+        name:
+          type: string
+          examples: [Prebuilt official image]
+        description:
+          type: [string, 'null']
+          examples:
+            - Deploy Runpod's official ComfyUI image. Least effort, most reliable.
+        default:
+          type: boolean
+          description: Whether this is the skill's default variant. At most one variant per skill is the
+            default.
+          examples: [true]
+        sourceUrl:
+          type: string
+          format: uri
+          description: Raw GitHub URL of the variant.
+          examples:
+            - https://raw.githubusercontent.com/runpod/runpod-plugins-official/main/plugins/runpod/skills/runpod/golden-paths/02-comfyui-pod/variant-b-prebuilt.md
+    CatalogSkillLink:
+      type: object
+      description: A skill or reference document the skill relies on.
+      required: [name, url]
+      properties:
+        name:
+          type: string
+          examples: [Storage]
+        url:
+          type: string
+          format: uri
+          description: Raw GitHub URL of the skill or reference document.
+          examples:
+            - https://raw.githubusercontent.com/runpod/runpod-plugins-official/main/plugins/runpod/skills/runpod-usage/reference/storage.md
+    CatalogSkillDetail:
+      description: A skill with its variants.
+      allOf:
+        - $ref: '#/components/schemas/CatalogSkill'
+        - type: object
+          required: [variants, supplementalSkills]
+          properties:
+            variants:
+              type: array
+              items:
+                $ref: '#/components/schemas/CatalogSkillVariant'
+            supplementalSkills:
+              type: array
+              items:
+                $ref: '#/components/schemas/CatalogSkillLink'
+    ListCatalogSkillsResponse:
+      type: object
+      required: [skills, pagination]
+      properties:
+        skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogSkill'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+    ReliabilityTier:
+      type: string
+      description: '`UNVERIFIED` while `reliability` is null. Otherwise `UNSTABLE` below Runpod''s cutoff
+        for the object''s kind and `VERIFIED` at or above it. Set your own bar with `minReliability`.'
+      enum: [VERIFIED, UNVERIFIED, UNSTABLE]
+      x-enum-varnames:
+        - ReliabilityTierVerified
+        - ReliabilityTierUnverified
+        - ReliabilityTierUnstable
+    HubHealth:
+      type: object
+      description: How reliably a catalog item deploys.
+      required: [tier, reliability, computedAt]
+      properties:
+        tier:
+          $ref: '#/components/schemas/ReliabilityTier'
+        reliability:
+          type: [number, 'null']
+          format: double
+          minimum: 0
+          maximum: 1
+          description: Share of recent deploys that reached a healthy state; 0.9 means 90%. Null until
+            there is enough deploy history to score.
+          examples: [0.97]
+        computedAt:
+          type: [string, 'null']
+          format: date-time
+          description: When `reliability` was last computed. Null when never scored.
+          examples: ['2026-11-04T06:00:00Z']
+    HubGpuCompatibility:
+      type: object
+      description: The GPUs and CUDA versions a catalog item declares. Empty lists mean it declares none.
+      required:
+        - recommendedGpuTypeIds
+        - incompatibleGpuTypeIds
+        - minVramInGb
+        - allowedCudaVersions
+        - minCudaVersion
+      properties:
+        recommendedGpuTypeIds:
+          type: array
+          description: GPU type IDs, as in `GET /v2/catalog/gpus`.
+          items:
+            type: string
+          examples: [[NVIDIA GeForce RTX 4090, NVIDIA L4]]
+        incompatibleGpuTypeIds:
+          type: array
+          description: GPU type IDs, as in `GET /v2/catalog/gpus`.
+          items:
+            type: string
+          examples: [[]]
+        minVramInGb:
+          type: [integer, 'null']
+          description: Null when it declares none. Repos never declare one.
+          examples: [24]
+        allowedCudaVersions:
+          type: array
+          items:
+            type: string
+          examples: [['12.8', '12.9']]
+        minCudaVersion:
+          type: [string, 'null']
+          description: The lowest CUDA version it runs on, applied when `allowedCudaVersions` is empty.
+            Null when it declares none. Templates never declare one.
+          examples: ['12.4']
+    CatalogRepository:
+      type: object
+      description: The GitHub repository a Hub repo is built from.
+      required: [owner, name, url, ownerAvatarUrl]
+      properties:
+        owner:
+          type: string
+          examples: [runpod-workers]
+        name:
+          type: string
+          examples: [worker-comfyui]
+        url:
+          type: string
+          format: uri
+          examples: ['https://github.com/runpod-workers/worker-comfyui']
+        ownerAvatarUrl:
+          type: [string, 'null']
+          format: uri
+          examples: ['https://avatars.githubusercontent.com/u/123456?v=4']
+    CatalogRepoStats:
+      type: object
+      required: [deploys, stars, views]
+      properties:
+        deploys:
+          type: integer
+          examples: [41210]
+        stars:
+          type: integer
+          description: GitHub stars.
+          examples: [812]
+        views:
+          type: integer
+          description: Hub page views.
+          examples: [190455]
+    CatalogRepoReleaseSummary:
+      type: object
+      description: The release the Hub lists for a repo.
+      required: [id, tag, releasedAt, image, deployable]
+      properties:
+        id:
+          type: string
+          description: Hub release ID.
+          examples: [cm8a1b2c3000108l4d5e6f7g8]
+        tag:
+          type: string
+          description: Git tag.
+          examples: [v5.4.1]
+        releasedAt:
+          type: string
+          format: date-time
+          examples: ['2026-10-28T00:00:00Z']
+        image:
+          type: [string, 'null']
+          description: The built image. Null while the build is still running.
+          examples: ['runpod/worker-comfyui:5.4.1-base']
+        deployable:
+          type: boolean
+          description: Whether the release has a built image to deploy.
+          examples: [true]
+    CatalogRepo:
+      type: object
+      description: 'A Hub repo: a GitHub repository Runpod builds into a deployable image. Read its README
+        at `GET /v2/catalog/repos/{id}/readme`.'
+      required:
+        - id
+        - name
+        - description
+        - products
+        - category
+        - tags
+        - official
+        - repository
+        - health
+        - stats
+        - latestRelease
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          examples: [cm862p99s000008ilegk86af6]
+        name:
+          type: string
+          examples: [ComfyUI]
+        description:
+          type: string
+          description: Empty when the repo has none.
+          examples: [ComfyUI as a serverless API.]
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/HubProduct'
+          examples: [[SERVERLESS]]
+        category:
+          type: [string, 'null']
+          examples: [image]
+        tags:
+          type: array
+          items:
+            type: string
+          examples: [[comfyui]]
+        official:
+          type: boolean
+          description: 'Whether Runpod publishes it: true for repos owned by the `runpod-workers` GitHub
+            organization.'
+          examples: [true]
+        repository:
+          $ref: '#/components/schemas/CatalogRepository'
+        health:
+          $ref: '#/components/schemas/HubHealth'
+        stats:
+          $ref: '#/components/schemas/CatalogRepoStats'
+        latestRelease:
+          description: Null until a release is listed.
+          anyOf:
+            - $ref: '#/components/schemas/CatalogRepoReleaseSummary'
+            - type: 'null'
+        createdAt:
+          type: string
+          format: date-time
+          examples: ['2025-03-01T00:00:00Z']
+        updatedAt:
+          type: string
+          format: date-time
+          description: When the listed release was published.
+          examples: ['2026-10-28T00:00:00Z']
+    CatalogEnvInput:
+      type: object
+      description: An environment variable the repo reads, with its default.
+      required: [key, default, description, required]
+      properties:
+        key:
+          type: string
+          examples: [MODEL_NAME]
+        default:
+          type: [string, 'null']
+          description: The default value as a string. Null when there is none.
+          examples: [Tongyi-MAI/Z-Image-Turbo]
+        description:
+          type: [string, 'null']
+          examples: [Hugging Face model to load.]
+        required:
+          type: boolean
+          description: Whether the repo needs a value for this variable.
+          examples: [true]
+    CatalogRepoDeployDefaults:
+      type: object
+      description: How the release deploys by default, from its `hub.json`.
+      required:
+        - computeType
+        - endpointType
+        - cpu
+        - gpuTypeIds
+        - gpuCount
+        - containerDiskInGb
+        - gpuCompatibility
+        - volume
+        - env
+      properties:
+        computeType:
+          type: string
+          enum: [GPU, CPU]
+          x-enum-varnames: [CatalogRepoComputeTypeGpu, CatalogRepoComputeTypeCpu]
+          examples: [GPU]
+        endpointType:
+          description: The endpoint `type` to create when deploying as a serverless endpoint.
+          $ref: '#/components/schemas/EndpointType'
+        cpu:
+          description: The CPU flavor and vCPU count when `computeType` is `CPU`. A release that names
+            no flavor gets `cpu3g`, and one that names no vCPU count gets 4. Null for GPU.
+          anyOf:
+            - $ref: '#/components/schemas/BaseCpuConfig'
+            - type: 'null'
+        gpuTypeIds:
+          type: array
+          description: GPU type IDs the release deploys to, as in `GET /v2/catalog/gpus`. Empty when it
+            doesn't pin any.
+          items:
+            type: string
+          examples: [[NVIDIA GeForce RTX 4090, NVIDIA L4]]
+        gpuCount:
+          type: integer
+          examples: [1]
+        containerDiskInGb:
+          type: [integer, 'null']
+          description: Null when the release doesn't set one.
+          examples: [20]
+        gpuCompatibility:
+          $ref: '#/components/schemas/HubGpuCompatibility'
+        volume:
+          description: The volume the release asks for. Null when it asks for none.
+          anyOf:
+            - $ref: '#/components/schemas/CatalogRepoVolume'
+            - type: 'null'
+        env:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogEnvInput'
+    CatalogRepoVolume:
+      type: object
+      description: A volume a release asks to have attached at deploy.
+      required: [required, types]
+      properties:
+        required:
+          type: boolean
+          description: Whether the deploy needs the volume, rather than only offering one.
+          examples: [true]
+        types:
+          type: array
+          description: The volume types it accepts. Never empty.
+          items:
+            $ref: '#/components/schemas/CatalogVolumeType'
+          examples: [[GLOBAL, NETWORK]]
+    CatalogVolumeType:
+      type: string
+      description: A kind of volume a deploy can attach.
+      enum: [GLOBAL, NETWORK]
+      x-enum-varnames: [CatalogVolumeTypeGlobal, CatalogVolumeTypeNetwork]
+      examples: [GLOBAL]
+    CatalogRepoRelease:
+      description: The listed release, with its notes and deploy defaults.
+      allOf:
+        - $ref: '#/components/schemas/CatalogRepoReleaseSummary'
+        - type: object
+          required: [name, notes, deploy]
+          properties:
+            name:
+              type: string
+              examples: [v5.4.1]
+            notes:
+              type: string
+              description: The release notes. Empty when there are none.
+              examples: [Adds Flux.2 support.]
+            deploy:
+              $ref: '#/components/schemas/CatalogRepoDeployDefaults'
+    CatalogRepoDetail:
+      description: A repo with its license and listed release.
+      allOf:
+        - $ref: '#/components/schemas/CatalogRepo'
+        - type: object
+          required: [license, latestRelease]
+          properties:
+            license:
+              type: [string, 'null']
+              examples: [MIT]
+            latestRelease:
+              anyOf:
+                - $ref: '#/components/schemas/CatalogRepoRelease'
+                - type: 'null'
+    ListCatalogReposResponse:
+      type: object
+      required: [repos, pagination]
+      properties:
+        repos:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogRepo'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+    CatalogTemplateHubFields:
+      type: object
+      description: 'The Hub fields of a catalog template. A `VERSIONED` item is one tag of a versioned
+        line: `id`, `name`, `image` and the container fields are the tag''s, as `GET /v2/templates/{id}`
+        returns them, and `versionedTemplateId` names the line.'
+      required:
+        - type
+        - versionedTemplateId
+        - currentVersion
+        - official
+        - verified
+        - products
+        - health
+        - gpuCompatibility
+        - stats
+        - createdAt
+        - updatedAt
+      properties:
+        type:
+          $ref: '#/components/schemas/CatalogTemplateType'
+        versionedTemplateId:
+          type: [string, 'null']
+          description: The versioned line this tag belongs to. Null for `SINGLE`.
+          examples: [cmv9r2rer000vbcnlha8hwf9c]
+        currentVersion:
+          type: [string, 'null']
+          description: The line's current version. Null for `SINGLE`, and for a tag whose line has no
+            current version.
+          examples: [2.7.1]
+        official:
+          type: boolean
+          description: Whether Runpod publishes the template.
+          examples: [true]
+        verified:
+          type: boolean
+          description: Whether Runpod has verified this community template.
+          examples: [false]
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/HubProduct'
+          examples: [[POD]]
+        health:
+          $ref: '#/components/schemas/HubHealth'
+        gpuCompatibility:
+          $ref: '#/components/schemas/HubGpuCompatibility'
+        stats:
+          $ref: '#/components/schemas/CatalogTemplateStats'
+        createdAt:
+          type: string
+          format: date-time
+          examples: ['2026-10-15T16:25:38Z']
+        updatedAt:
+          type: string
+          format: date-time
+          description: When the template's content was last edited.
+          examples: ['2026-10-30T18:19:02Z']
+    CatalogTemplateStats:
+      type: object
+      description: Unique users who deployed the template, refreshed periodically. For a `VERSIONED` item,
+        the sum over every tag in its line.
+      required: [deployers, deployersLast30Days]
+      properties:
+        deployers:
+          type: integer
+          description: All time.
+          examples: [1840]
+        deployersLast30Days:
+          type: integer
+          examples: [211]
+    CatalogTemplateChannel:
+      type: string
+      description: The release channel a version holds.
+      enum: [CURRENT, BETA, ALPHA]
+      x-enum-varnames:
+        - CatalogTemplateChannelCurrent
+        - CatalogTemplateChannelBeta
+        - CatalogTemplateChannelAlpha
+    CatalogTemplateTagChannel:
+      type: string
+      description: The channel a tag holds. `DEPRECATED` once superseded.
+      enum: [CURRENT, BETA, ALPHA, DEPRECATED]
+      x-enum-varnames:
+        - CatalogTemplateTagChannelCurrent
+        - CatalogTemplateTagChannelBeta
+        - CatalogTemplateTagChannelAlpha
+        - CatalogTemplateTagChannelDeprecated
+    CatalogTemplateTag:
+      type: object
+      description: One deployable image of a version.
+      required: [templateId, name, image, channel]
+      properties:
+        templateId:
+          type: string
+          description: Deploy with this; it resolves at `GET /v2/templates/{id}`.
+          examples: [opvzatg7kb]
+        name:
+          type: string
+          examples: [ROCm 6.4.4 · Ubuntu 24.04 · 1.6.0-2.7.1]
+        image:
+          type: string
+          examples: ['runpod/rocm:1.6.0-rocm644-ubuntu2404-py312-pytorch271']
+        channel:
+          oneOf:
+            - $ref: '#/components/schemas/CatalogTemplateTagChannel'
+            - type: 'null'
+    CatalogTemplateVersion:
+      type: object
+      required:
+        - id
+        - version
+        - name
+        - changelog
+        - channel
+        - deprecatedAt
+        - createdAt
+        - tags
+      properties:
+        id:
+          type: string
+          examples: [cmv9r2to100diufgzw2zvmr30]
+        version:
+          type: string
+          examples: [2.7.1]
+        name:
+          type: string
+          examples: [ROCm]
+        changelog:
+          type: string
+          description: Empty when there is none.
+          examples: ['Template 1.6.0: ROCm 6.4.4 and PyTorch 2.7.1.']
+        channel:
+          description: Null once a newer version takes the channel.
+          oneOf:
+            - $ref: '#/components/schemas/CatalogTemplateChannel'
+            - type: 'null'
+        deprecatedAt:
+          type: [string, 'null']
+          format: date-time
+          examples: [null]
+        createdAt:
+          type: string
+          format: date-time
+          examples: ['2026-10-15T16:25:39Z']
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogTemplateTag'
+    CatalogTemplateDetail:
+      allOf:
+        - $ref: '#/components/schemas/CatalogTemplate'
+        - type: object
+          required: [versions]
+          properties:
+            versions:
+              type: array
+              description: A versioned line's versions, newest first, deprecated ones included. Empty
+                for `SINGLE`.
+              items:
+                $ref: '#/components/schemas/CatalogTemplateVersion'
     CpuProduct:
       type: string
       description: CPU catalog product availability context. Availability is product-specific, so this
@@ -4920,7 +5812,7 @@ components:
       required: [key]
       properties:
         key:
-          $ref: '#/components/schemas/TagFilterKey'
+          $ref: '#/components/schemas/TagKey'
         values:
           type: array
           maxItems: 100
@@ -4931,7 +5823,7 @@ components:
             type: string
             maxLength: 191
           examples: [[dev, prod]]
-    TagFilterKey:
+    TagKey:
       type: string
       minLength: 1
       maxLength: 191
@@ -4942,6 +5834,82 @@ components:
         and trailing whitespace is ignored. Keys under the reserved `runpod:` prefix, in any letter case,
         are rejected.
       examples: [env]
+    Tag:
+      type: object
+      required: [id, key, value, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          description: Shared by every resource the tag is attached to.
+          examples: [clz1x9k4a0000qw3h8s7d2f1g]
+        key:
+          type: string
+          description: Returned exactly as stored.
+          examples: [env]
+        value:
+          type: string
+          description: Returned exactly as stored. May be empty.
+          examples: [dev]
+        createdAt:
+          type: string
+          format: date-time
+          examples: ['2026-11-04T09:00:00Z']
+        updatedAt:
+          type: string
+          format: date-time
+          examples: ['2026-11-04T09:00:00Z']
+    ListTagsResponse:
+      type: object
+      required: [tags, pagination]
+      properties:
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tag'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+    ListTagResourcesResponse:
+      type: object
+      required: [resources, pagination]
+      properties:
+        resources:
+          type: array
+          items:
+            $ref: '#/components/schemas/CostCenterResource'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+    CreateTagRequest:
+      type: object
+      additionalProperties: false
+      required: [key, value]
+      properties:
+        key:
+          $ref: '#/components/schemas/TagKey'
+        value:
+          $ref: '#/components/schemas/TagValue'
+        resources:
+          type: array
+          description: Existing resources to attach the new tag to.
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/CostCenterResource'
+    UpdateTagRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: The fields to change; omitted fields are unchanged. Resources the tag is attached to
+        stay attached.
+      properties:
+        key:
+          $ref: '#/components/schemas/TagKey'
+        value:
+          $ref: '#/components/schemas/TagValue'
+    TagValue:
+      type: string
+      maxLength: 191
+      description: Tag value, at most 191 characters. May be empty. Stored exactly as sent, whitespace
+        included.
+      examples: [dev]
     AuditLog:
       type: object
       description: One recorded action on the account.
@@ -5036,6 +6004,25 @@ components:
       default: day
       description: Length of each billing time bucket.
       examples: [day]
+    BillingMode:
+      type: string
+      x-enum-varnames: [BillingModePrepaid, BillingModePostpaid]
+      enum: [PREPAID, POSTPAID]
+      description: PREPAID accounts spend from the balance. POSTPAID accounts are invoiced, so a low balance
+        doesn't stop them.
+      examples: [PREPAID]
+    Balance:
+      type: object
+      required: [balanceAmount, billingMode]
+      properties:
+        balanceAmount:
+          type: number
+          format: double
+          description: Account balance in USD. On a prepaid account, new Pods and workers are refused
+            when it runs out.
+          examples: [42.18]
+        billingMode:
+          $ref: '#/components/schemas/BillingMode'
     BillingAmounts:
       type: object
       description: >
@@ -5530,6 +6517,48 @@ components:
           items:
             type: string
           examples: [['$: additional properties ''bogus'' not allowed']]
+        code:
+          type: string
+          description: |
+            Machine-readable reason for the error. Absent when there is none.
+            Routes that set it declare which values they send; branch on
+            `code`, not on `detail`.
+    ConflictCode:
+      type: string
+      x-enum-varnames:
+        - ConflictCodeGpuConcurrencyExceeded
+        - ConflictCodeHighPerformanceGpuConcurrencyExceeded
+        - ConflictCodeCpuConcurrencyExceeded
+        - ConflictCodeInstantClusterNodeLimitExceeded
+        - ConflictCodeFlashbootEndpointLimitExceeded
+        - ConflictCodeNetworkVolumeSizeExceeded
+      enum:
+        - GPU_CONCURRENCY_EXCEEDED
+        - HIGH_PERFORMANCE_GPU_CONCURRENCY_EXCEEDED
+        - CPU_CONCURRENCY_EXCEEDED
+        - INSTANT_CLUSTER_NODE_LIMIT_EXCEEDED
+        - FLASHBOOT_ENDPOINT_LIMIT_EXCEEDED
+        - NETWORK_VOLUME_SIZE_EXCEEDED
+      description: |
+        Machine-readable reason the request conflicts with the account's
+        current state. Branch on this, not on `detail`, whose wording can
+        change. Retrying unchanged does not help; `detail` says what to
+        change.
+
+        New values may be added. Treat a `code` you do not recognize as a
+        conflict you cannot resolve automatically.
+    ConflictResponse:
+      description: |
+        Problem body for a `409`: the standard error fields, plus `code` when
+        the conflict has a machine-readable reason. `code` is absent for the
+        other reasons a route answers `409`, such as a pod whose status does
+        not allow the action.
+      allOf:
+        - $ref: '#/components/schemas/ErrorResponse'
+        - type: object
+          properties:
+            code:
+              $ref: '#/components/schemas/ConflictCode'
     RateLimitHeader:
       type: string
       description: |
@@ -5568,11 +6597,10 @@ paths:
       summary: Get your current organization
       x-mint:
         metadata:
-          description: Retrieve the ID and name of your current Runpod organization through the REST API,
-            including membership requirements and error responses.
+          description: Retrieve your current Runpod organization.
       description: Returns the authenticated caller's current organization. Organization context comes
-        from the caller's membership; no organization selector is required. Returns 404 when the caller
-        does not belong to an organization, or 403 when organizations are unavailable to the caller.
+        from the caller's membership; no selector is required. Returns 404 when the caller does not belong
+        to an organization, or 403 when organizations are unavailable to the caller.
       tags: [Organization]
       responses:
         '200':
@@ -5592,6 +6620,13 @@ paths:
                   value:
                     id: org_id_abc_123
                     name: my-org
+                    role:
+                      id: builtin:dev
+                      type: builtin
+                      name: Developer
+                    groups:
+                      - id: group_id_abc_123
+                        name: Engineering
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '403':
@@ -6104,6 +7139,56 @@ paths:
                   value:
                     id: user_2abc123
                     email: dev@example.com
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '429':
+          $ref: '#/components/responses/TooManyRequestsError'
+        default:
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v2/account/limits:
+    get:
+      operationId: getAccountLimits
+      x-runpod-scope: account:read
+      summary: Get account limits
+      x-mint:
+        metadata:
+          description: Read the spend rate limit, current spend rate, and resource limits that apply to
+            your Runpod account before you deploy.
+      description: Returns the limits that apply to the account this request acts for. A create or resume
+        that would go past a limit is refused. Not available for organizations (403).
+      tags: [Account]
+      responses:
+        '200':
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountLimits'
+              examples:
+                free:
+                  summary: Account on the free plan
+                  value:
+                    spendRate:
+                      limit: 80
+                      current: 12.4
+                    serverlessWorkers:
+                      limit: 10
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '403':
@@ -8109,13 +9194,18 @@ paths:
           $ref: '#/components/responses/NotFoundError'
         '409':
           description: |
-            The request carried `queue`, but the account already has as many
-            queued pods as its plan allows. Cancel a queued pod or upgrade the
-            plan.
+            The request conflicts with the account's current state:
+
+            * The account is at a usage tier limit on concurrent GPUs or
+              vCPUs, or its plan includes none of that resource. Free capacity
+              or upgrade the plan.
+            * The request carried `queue`, but the account already has as many
+              queued pods as its plan allows. Cancel a queued pod or upgrade
+              the plan.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ConflictResponse'
         '413':
           description: The incoming request body, or the request it expands into, exceeds the 102400 byte
             limit or is rejected as too large.
@@ -8668,11 +9758,21 @@ paths:
               $ref: '#/components/headers/RateLimit'
             RateLimit-Policy:
               $ref: '#/components/headers/RateLimit-Policy'
-          description: Action not valid for current pod status
+          description: |
+            The request conflicts with the pod's or the account's current
+            state:
+
+            * The action is not valid for the pod's current status.
+            * `start` and `restart` re-admit the pod, so the account's usage
+              tier limits on concurrent GPUs and vCPUs are checked again. Free
+              capacity or upgrade the plan. A `restart` stops the pod before it
+              re-admits it, so a `restart` refused this way leaves the pod
+              stopped rather than running — retry with `start` once there is
+              capacity.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ConflictResponse'
         '400':
           $ref: '#/components/responses/BadRequestError'
         '413':
@@ -8732,8 +9832,8 @@ paths:
         `Retry-After`. A pod whose machine has not been updated for exec yet
         answers `503` with `Retry-After`.
 
-        `X-Team-Id` is not applied on this route: it reaches only pods owned by
-        the caller's own account.
+        A caller whose team or organization role lacks the Terminal permission
+        gets `403`.
       tags: [Pods]
       requestBody:
         required: true
@@ -9165,6 +10265,15 @@ paths:
           $ref: '#/components/responses/UnauthorizedError'
         '403':
           $ref: '#/components/responses/ForbiddenError'
+        '409':
+          description: |
+            The account is at a usage tier limit on concurrent GPUs or on nodes
+            per Instant Cluster, or its plan includes none of that resource. Free
+            capacity or upgrade the plan.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConflictResponse'
         '413':
           $ref: '#/components/responses/RequestTooLargeError'
         '422':
@@ -9411,6 +10520,7 @@ paths:
                           min: 0
                           max: 5
                           idleTimeout: 5
+                          initTimeout: null
                         scaling:
                           type: QUEUE_DELAY
                           queueDelay: 4
@@ -9595,6 +10705,7 @@ paths:
                       min: 0
                       max: 5
                       idleTimeout: 5
+                      initTimeout: null
                     scaling:
                       type: QUEUE_DELAY
                       queueDelay: 4
@@ -9639,6 +10750,7 @@ paths:
                       min: 0
                       max: 3
                       idleTimeout: 10
+                      initTimeout: null
                     scaling:
                       type: QUEUE_DELAY
                       queueDelay: 4
@@ -9658,6 +10770,15 @@ paths:
           $ref: '#/components/responses/BadRequestError'
         '404':
           $ref: '#/components/responses/NotFoundError'
+        '409':
+          description: |
+            The account is at a usage tier limit on endpoints with FlashBoot
+            enabled, or its plan does not include FlashBoot. Turn FlashBoot off on
+            another endpoint, or upgrade the plan.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConflictResponse'
         '413':
           $ref: '#/components/responses/RequestTooLargeError'
         '422':
@@ -9732,6 +10853,7 @@ paths:
                       min: 0
                       max: 5
                       idleTimeout: 5
+                      initTimeout: null
                     scaling:
                       type: REQUEST_COUNT
                       requestCount: 4
@@ -9776,7 +10898,7 @@ paths:
         fields present in the body are changed; omitted fields are left
         untouched. See `UpdateEndpointRequest` for the full body.
 
-        Mutable fields: `name`, `gpu`, `cpu`, `workers` (`min`/`max`),
+        Mutable fields: `name`, `gpu`, `cpu`, `workers` (`min`/`max`/`initTimeout`),
         `scaling` (`type`/`value`/`idleTimeout`), `dataCenterIds`,
         `networkVolumes`, `timeout`, `flashboot`, and the
         container settings (`image`, `args`, `disk`, `ports`, `env`,
@@ -9816,6 +10938,19 @@ paths:
                   scaling:
                     type: QUEUE_DELAY
                     queueDelay: 8
+              setInitTimeout:
+                summary: Give workers longer to start
+                value:
+                  workers:
+                    initTimeout: 1800
+              clearInitTimeout:
+                summary: Clear the initialization timeout
+                description: |
+                  `null` removes the endpoint setting so the platform default
+                  applies. Omitting `initTimeout` leaves it unchanged.
+                value:
+                  workers:
+                    initTimeout: null
               changeGpuPoolsKeepingExclusions:
                 summary: Change GPU pools and keep the existing exclusions
                 description: |
@@ -9882,6 +11017,7 @@ paths:
                       min: 1
                       max: 10
                       idleTimeout: 10
+                      initTimeout: null
                     scaling:
                       type: QUEUE_DELAY
                       queueDelay: 8
@@ -9902,6 +11038,16 @@ paths:
           $ref: '#/components/responses/NotFoundError'
         '400':
           $ref: '#/components/responses/BadRequestError'
+        '409':
+          description: |
+            The request turns FlashBoot on, and the account is at a usage tier
+            limit on endpoints with FlashBoot enabled, or its plan does not
+            include FlashBoot. Turn FlashBoot off on another endpoint, or upgrade
+            the plan.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConflictResponse'
         '413':
           $ref: '#/components/responses/RequestTooLargeError'
         '422':
@@ -11093,6 +12239,50 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /v2/templates/{id}/readme:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        example: tpl_abc
+    get:
+      operationId: getTemplateReadme
+      x-runpod-scope: templates:read
+      summary: Get a template README
+      x-mint:
+        metadata:
+          description: Retrieve the Markdown README of an owned or public Runpod template, with setup
+            and usage instructions.
+      description: |
+        Returns the template's README as raw Markdown. Serves the same
+        templates as `GET /v2/templates/{id}`: templates you own and public
+        catalog templates. Returns `404` when the template does not exist,
+        is not readable by you, or has no README.
+      tags: [Templates]
+      responses:
+        '200':
+          $ref: '#/components/responses/Readme'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '429':
+          $ref: '#/components/responses/TooManyRequestsError'
+        default:
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v2/network-volumes:
     get:
       operationId: listNetworkVolumes
@@ -11218,6 +12408,15 @@ paths:
           $ref: '#/components/responses/ForbiddenError'
         '400':
           $ref: '#/components/responses/BadRequestError'
+        '409':
+          description: |
+            The requested size is above the account's usage tier limit for network
+            volumes, or its plan includes no network volume storage. Choose a
+            smaller size or upgrade the plan.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConflictResponse'
         '413':
           $ref: '#/components/responses/RequestTooLargeError'
         '422':
@@ -11355,6 +12554,15 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           $ref: '#/components/responses/NotFoundError'
+        '409':
+          description: |
+            The requested size is above the account's usage tier limit for network
+            volumes, or its plan includes no network volume storage. Choose a
+            smaller size or upgrade the plan.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConflictResponse'
         '413':
           $ref: '#/components/responses/RequestTooLargeError'
         '422':
@@ -11842,6 +13050,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /v2/registries/{id}:
+    x-runpod-sensitive-request: true
     parameters:
       - name: id
         in: path
@@ -11886,6 +13095,82 @@ paths:
           $ref: '#/components/responses/ForbiddenError'
         '404':
           $ref: '#/components/responses/NotFoundError'
+        '429':
+          $ref: '#/components/responses/TooManyRequestsError'
+        default:
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    patch:
+      operationId: updateRegistry
+      x-runpod-scope: secrets:write
+      summary: Update a container registry credential
+      x-mint:
+        metadata:
+          description: Rotate the username and password of a Runpod container registry credential in place,
+            without repointing the Pods, templates, and Serverless endpoints that use it.
+      description: |
+        Replaces the username and password stored in a container registry
+        credential. The ID and `name` stay the same, so every pod, template,
+        and Serverless endpoint that references the credential keeps
+        referencing it and needs no change.
+
+        Send both `username` and `password`, even when only one of them
+        changed. They are stored together and are write-only, so there is no
+        stored value to keep for an omitted field.
+
+        The new credentials apply to image pulls that start after the update.
+        Running pods and workers keep the image they already pulled.
+      tags: [Registries]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRegistryRequest'
+            examples:
+              rotatePassword:
+                summary: Rotate the password
+                value:
+                  username: runpod-user
+                  password: new-correct-horse-battery-staple
+      responses:
+        '200':
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Registry'
+              examples:
+                registry:
+                  summary: Successful response
+                  value:
+                    id: 6n2k8v4d
+                    name: dockerhub-private
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '413':
+          $ref: '#/components/responses/RequestTooLargeError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
         '429':
           $ref: '#/components/responses/TooManyRequestsError'
         default:
@@ -12114,6 +13399,8 @@ paths:
         - $ref: '#/components/parameters/CountryCodesFilter'
         - $ref: '#/components/parameters/CudaVersionsFilter'
         - $ref: '#/components/parameters/MinCudaVersionFilter'
+        - $ref: '#/components/parameters/MinVcpuCountPerGpuFilter'
+        - $ref: '#/components/parameters/MinRamPerGpuFilter'
       responses:
         '200':
           headers:
@@ -12194,6 +13481,8 @@ paths:
         - $ref: '#/components/parameters/CountryCodesFilter'
         - $ref: '#/components/parameters/CudaVersionsFilter'
         - $ref: '#/components/parameters/MinCudaVersionFilter'
+        - $ref: '#/components/parameters/MinVcpuCountPerGpuFilter'
+        - $ref: '#/components/parameters/MinRamPerGpuFilter'
       responses:
         '200':
           headers:
@@ -12594,7 +13883,7 @@ paths:
       summary: List public templates
       x-mint:
         metadata:
-          description: List Runpod public templates by official, verified, or community source and inspect
+          description: Search Runpod public templates by official, verified, or community source and inspect
             reusable Pod and Serverless configurations.
       description: |
         Returns the public template catalog. `source` selects which slice:
@@ -12606,10 +13895,11 @@ paths:
         templates (public or private) are managed under `/v2/templates`; fetch
         any individual template — catalog or owned — via `/v2/templates/{id}`.
 
-        At most 100 templates are returned, and the response is the bare
-        template list: this operation is not cursor-paginated and carries no
-        `pagination` block. `GET /v2/templates` is the cursor-paged list of
-        your own templates.
+        A versioned template line appears as its current tags: each is a
+        deployable template of its own.
+
+        Without `search`, templates are ordered most deployed first: by the number
+        of unique users who deployed them.
       tags: [Catalog]
       parameters:
         - name: source
@@ -12629,6 +13919,35 @@ paths:
             Runpod-verified community templates, or `community` for all other
             publicly shared templates.
           example: official
+        - $ref: '#/components/parameters/CatalogSearchQuery'
+        - name: type
+          in: query
+          required: false
+          description: Only return standalone (`SINGLE`) or versioned (`VERSIONED`) templates. Omit for
+            both.
+          schema:
+            $ref: '#/components/schemas/CatalogTemplateType'
+          example: VERSIONED
+        - $ref: '#/components/parameters/CatalogProducts'
+        - $ref: '#/components/parameters/CatalogMinReliability'
+        - name: category
+          in: query
+          required: false
+          description: Only return templates in this category.
+          schema:
+            $ref: '#/components/schemas/TemplateCategory'
+          example: NVIDIA
+        - name: orderBy
+          in: query
+          required: false
+          description: Defaults to `RELEVANCE` when `search` is set and `POPULAR` otherwise. `RELEVANCE`
+            without `search` is rejected with 400.
+          schema:
+            $ref: '#/components/schemas/CatalogOrderBy'
+          example: POPULAR
+        - $ref: '#/components/parameters/CatalogOrderDirection'
+        - $ref: '#/components/parameters/PaginationCursor'
+        - $ref: '#/components/parameters/PaginationLimit'
       responses:
         '200':
           headers:
@@ -12640,7 +13959,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TemplateList'
+                $ref: '#/components/schemas/ListCatalogTemplatesResponse'
               examples:
                 templates:
                   summary: Successful response
@@ -12661,13 +13980,749 @@ paths:
                         startSsh: true
                         startJupyter: true
                         allowedCudaVersions: []
+                        type: SINGLE
+                        versionedTemplateId: null
+                        currentVersion: null
+                        official: true
+                        verified: false
+                        products: [POD]
+                        health:
+                          tier: VERIFIED
+                          reliability: 0.99
+                          computedAt: '2026-11-04T06:00:00Z'
+                        gpuCompatibility:
+                          recommendedGpuTypeIds: []
+                          incompatibleGpuTypeIds: []
+                          minVramInGb: null
+                          allowedCudaVersions: []
+                          minCudaVersion: null
+                        stats:
+                          deployers: 1840
+                          deployersLast30Days: 211
+                        createdAt: '2025-06-02T00:00:00Z'
+                        updatedAt: '2025-07-10T00:00:00Z'
                     pagination:
                       nextCursor: null
                       hasNextPage: false
+        '400':
+          $ref: '#/components/responses/BadRequestError'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '403':
           $ref: '#/components/responses/ForbiddenError'
+        '413':
+          $ref: '#/components/responses/ResponseTooLargeError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+        '429':
+          $ref: '#/components/responses/TooManyRequestsError'
+        default:
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v2/catalog/templates/{id}/readme:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        example: 30zmvf89kd
+    get:
+      operationId: getPublicTemplateReadme
+      x-runpod-scope: catalog:read
+      summary: Get a public template README
+      x-mint:
+        metadata:
+          description: Retrieve the Markdown README of a public Runpod template, with setup and usage
+            instructions.
+      description: |
+        Returns the README of a public catalog template as raw Markdown.
+        `id` is a template ID, a versioned tag's ID or a versioned line's
+        `versionedTemplateId`. A line returns its own README, or its current
+        tag's when it has none. Only public templates are served. Returns
+        `404` when the template does not exist, is not public, or has no
+        README. Use `GET /v2/templates/{id}/readme` for your private
+        templates.
+      tags: [Catalog]
+      responses:
+        '200':
+          $ref: '#/components/responses/Readme'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '429':
+          $ref: '#/components/responses/TooManyRequestsError'
+        default:
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v2/catalog/templates/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: A template ID from `GET /v2/catalog/templates`, a versioned line's ID, or any of
+          its tags' IDs.
+        schema:
+          type: string
+        example: opvzatg7kb
+    get:
+      operationId: getCatalogTemplate
+      x-runpod-scope: catalog:read
+      summary: Get a public template
+      x-mint:
+        metadata:
+          description: Retrieve a Runpod public template with its health, deploy stats and, for a versioned
+            line, every version and tag.
+      description: |
+        Returns one public template. This covers every public template,
+        including ones the list leaves out: your own, and ones below the
+        list's quality bar.
+
+        For a versioned line, `versions` lists every version with its tags.
+        The top-level fields are the requested tag's when you ask by tag ID,
+        and the first current tag's when you ask by line ID. A line ID
+        resolves only while the line has a current tag; its published tags
+        resolve regardless, with `currentVersion` null when nothing is
+        current.
+      tags: [Catalog]
+      responses:
+        '200':
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogTemplateDetail'
+              examples:
+                versioned:
+                  summary: A versioned template line
+                  value:
+                    id: opvzatg7kb
+                    name: ROCm
+                    image: runpod/rocm:1.6.0-rocm644-ubuntu2404-py312-pytorch271
+                    args: ''
+                    disk: 50
+                    mounts: {}
+                    ports: [8888/http, 22/tcp]
+                    env: {}
+                    registry: null
+                    serverless: false
+                    public: true
+                    category: AMD
+                    startSsh: true
+                    startJupyter: true
+                    allowedCudaVersions: []
+                    type: VERSIONED
+                    versionedTemplateId: cmv9r2rer000vbcnlha8hwf9c
+                    currentVersion: 2.7.1
+                    official: true
+                    verified: false
+                    products: [POD]
+                    health:
+                      tier: VERIFIED
+                      reliability: 0.99
+                      computedAt: '2026-11-04T06:00:00Z'
+                    gpuCompatibility:
+                      recommendedGpuTypeIds: []
+                      incompatibleGpuTypeIds: []
+                      minVramInGb: null
+                      allowedCudaVersions: []
+                      minCudaVersion: null
+                    stats:
+                      deployers: 1840
+                      deployersLast30Days: 211
+                    createdAt: '2026-10-15T16:25:38Z'
+                    updatedAt: '2026-10-30T18:19:02Z'
+                    versions:
+                      - id: cmv9r2to100diufgzw2zvmr30
+                        version: 2.7.1
+                        name: ROCm
+                        changelog: 'Template 1.6.0: ROCm 6.4.4 and PyTorch 2.7.1.'
+                        channel: CURRENT
+                        deprecatedAt: null
+                        createdAt: '2026-10-15T16:25:39Z'
+                        tags:
+                          - templateId: opvzatg7kb
+                            name: ROCm 6.4.4 · Ubuntu 24.04 · 1.6.0-2.7.1
+                            image: runpod/rocm:1.6.0-rocm644-ubuntu2404-py312-pytorch271
+                            channel: CURRENT
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '429':
+          $ref: '#/components/responses/TooManyRequestsError'
+        default:
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v2/catalog/skills:
+    get:
+      operationId: listCatalogSkills
+      x-runpod-scope: catalog:read
+      x-runpod-strict-query: true
+      summary: List skills
+      x-mint:
+        metadata:
+          description: 'Search Runpod skills: step-by-step guides an agent follows to set up a workload
+            on Runpod, such as ComfyUI on a pod.'
+      description: |
+        Returns skills: step-by-step guides, published by Runpod, that an
+        agent follows to set up a workload. Each skill has a README and one
+        or more variants; open one with `GET /v2/catalog/skills/{id}`.
+
+        Without `search`, skills are ordered most recently updated first.
+        `minReliability`, `product` and `category` don't apply to skills and
+        are rejected with 422, as is any other undeclared parameter.
+      tags: [Catalog]
+      parameters:
+        - $ref: '#/components/parameters/CatalogSearchQuery'
+        - $ref: '#/components/parameters/CatalogTags'
+        - name: mcpSupport
+          in: query
+          required: false
+          description: Only return skills with one of these MCP support levels. Comma-separated. Skills
+            that don't state one are excluded when this is set.
+          style: form
+          explode: false
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/CatalogSkillMcpSupport'
+          example: [FULL, PARTIAL]
+        - name: orderBy
+          in: query
+          required: false
+          description: Defaults to `RELEVANCE` when `search` is set and `UPDATED` otherwise. `RELEVANCE`
+            without `search` is rejected with 400.
+          schema:
+            $ref: '#/components/schemas/CatalogSkillOrderBy'
+          example: UPDATED
+        - $ref: '#/components/parameters/CatalogOrderDirection'
+        - $ref: '#/components/parameters/PaginationCursor'
+        - $ref: '#/components/parameters/PaginationLimit'
+      responses:
+        '200':
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListCatalogSkillsResponse'
+              examples:
+                skills:
+                  summary: Successful response
+                  value:
+                    skills:
+                      - id: 02-comfyui-pod
+                        name: ComfyUI server on a pod
+                        description: Provisions a GPU pod, gets ComfyUI running with a checkpoint and
+                          the default text-to-image workflow, and returns a proxy URL for the web UI.
+                        tags: [comfyui, image-generation, pod]
+                        mcpSupport: PARTIAL
+                        official: true
+                        sourceUrl: https://raw.githubusercontent.com/runpod/runpod-plugins-official/main/plugins/runpod/skills/runpod/golden-paths/02-comfyui-pod/README.md
+                        createdAt: '2026-07-14T21:20:11Z'
+                        updatedAt: '2026-10-13T14:51:26Z'
+                    pagination:
+                      nextCursor: null
+                      hasNextPage: false
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '413':
+          $ref: '#/components/responses/ResponseTooLargeError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+        '429':
+          $ref: '#/components/responses/TooManyRequestsError'
+        default:
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v2/catalog/skills/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Skill ID, as returned by `GET /v2/catalog/skills`.
+        schema:
+          type: string
+        example: 02-comfyui-pod
+    get:
+      operationId: getCatalogSkill
+      x-runpod-scope: catalog:read
+      summary: Get a skill
+      x-mint:
+        metadata:
+          description: Retrieve a Runpod skill with its variants, the default marked, and the skills it
+            relies on.
+      description: |
+        Returns one skill with its variants. Read the README at
+        `GET /v2/catalog/skills/{id}/readme` and a variant at
+        `GET /v2/catalog/skills/{id}/variants/{variantId}`.
+      tags: [Catalog]
+      responses:
+        '200':
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogSkillDetail'
+              examples:
+                skill:
+                  summary: Successful response
+                  value:
+                    id: 02-comfyui-pod
+                    name: ComfyUI server on a pod
+                    description: Provisions a GPU pod, gets ComfyUI running with a checkpoint and the
+                      default text-to-image workflow, and returns a proxy URL for the web UI.
+                    tags: [comfyui, image-generation, pod]
+                    mcpSupport: PARTIAL
+                    official: true
+                    sourceUrl: https://raw.githubusercontent.com/runpod/runpod-plugins-official/main/plugins/runpod/skills/runpod/golden-paths/02-comfyui-pod/README.md
+                    createdAt: '2026-07-14T21:20:11Z'
+                    updatedAt: '2026-10-13T14:51:26Z'
+                    variants:
+                      - id: variant-a-from-scratch
+                        name: From scratch
+                        description: Install ComfyUI yourself on a PyTorch template. Pick this for custom
+                          versions or nodes.
+                        default: false
+                        sourceUrl: https://raw.githubusercontent.com/runpod/runpod-plugins-official/main/plugins/runpod/skills/runpod/golden-paths/02-comfyui-pod/variant-a-from-scratch.md
+                      - id: variant-b-prebuilt
+                        name: Prebuilt official image
+                        description: Deploy Runpod's official ComfyUI image. Least effort, most reliable.
+                        default: true
+                        sourceUrl: https://raw.githubusercontent.com/runpod/runpod-plugins-official/main/plugins/runpod/skills/runpod/golden-paths/02-comfyui-pod/variant-b-prebuilt.md
+                    supplementalSkills:
+                      - name: Storage
+                        url: https://raw.githubusercontent.com/runpod/runpod-plugins-official/main/plugins/runpod/skills/runpod-usage/reference/storage.md
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '429':
+          $ref: '#/components/responses/TooManyRequestsError'
+        default:
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v2/catalog/skills/{id}/readme:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Skill ID, as returned by `GET /v2/catalog/skills`.
+        schema:
+          type: string
+        example: 02-comfyui-pod
+    get:
+      operationId: getCatalogSkillReadme
+      x-runpod-scope: catalog:read
+      summary: Get a skill README
+      x-mint:
+        metadata:
+          description: Retrieve the Markdown README of a Runpod skill for an agent to follow.
+      description: |
+        Returns the skill's README as raw Markdown. Returns `404` when the
+        skill does not exist or its README has not been synced yet.
+      tags: [Catalog]
+      responses:
+        '200':
+          $ref: '#/components/responses/Readme'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '429':
+          $ref: '#/components/responses/TooManyRequestsError'
+        default:
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v2/catalog/skills/{id}/variants/{variantId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Skill ID, as returned by `GET /v2/catalog/skills`.
+        schema:
+          type: string
+        example: 02-comfyui-pod
+      - name: variantId
+        in: path
+        required: true
+        description: Variant ID, as returned by `GET /v2/catalog/skills/{id}`.
+        schema:
+          type: string
+        example: variant-b-prebuilt
+    get:
+      operationId: getCatalogSkillVariant
+      x-runpod-scope: catalog:read
+      summary: Get a skill variant
+      x-mint:
+        metadata:
+          description: Retrieve one variant of a Runpod skill as Markdown.
+      description: |
+        Returns one variant of a skill as raw Markdown. Returns `404` when
+        the skill or variant does not exist or the variant has not been
+        synced yet.
+      tags: [Catalog]
+      responses:
+        '200':
+          $ref: '#/components/responses/SkillVariant'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '429':
+          $ref: '#/components/responses/TooManyRequestsError'
+        default:
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v2/catalog/repos:
+    get:
+      operationId: listCatalogRepos
+      x-runpod-scope: catalog:read
+      x-runpod-strict-query: true
+      summary: List Hub repos
+      x-mint:
+        metadata:
+          description: 'Search Runpod Hub repos: GitHub repositories Runpod builds into deployable images,
+            with reliability scores and deploy counts.'
+      description: |
+        Returns Hub repos: GitHub repositories Runpod builds into images you
+        can deploy. Open one with `GET /v2/catalog/repos/{id}` for its listed
+        release and deploy defaults.
+
+        Without `search`, repos are ordered most deployed first.
+      tags: [Catalog]
+      parameters:
+        - $ref: '#/components/parameters/CatalogSearchQuery'
+        - $ref: '#/components/parameters/CatalogProducts'
+        - $ref: '#/components/parameters/CatalogMinReliability'
+        - $ref: '#/components/parameters/CatalogCategory'
+        - $ref: '#/components/parameters/CatalogTags'
+        - name: source
+          in: query
+          required: false
+          description: '`official` returns repos Runpod publishes (see `official` on the repo). `community`
+            returns the rest. Omit for all.'
+          schema:
+            type: string
+            enum: [official, community]
+            x-enum-varnames:
+              - CatalogRepoSourceOfficial
+              - CatalogRepoSourceCommunity
+          example: official
+        - name: owner
+          in: query
+          required: false
+          description: Only return repos from this GitHub owner, matched exactly and case-insensitively.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+          example: runpod-workers
+        - name: orderBy
+          in: query
+          required: false
+          description: Defaults to `RELEVANCE` when `search` is set and `POPULAR` otherwise. `RELEVANCE`
+            without `search` is rejected with 400.
+          schema:
+            $ref: '#/components/schemas/CatalogOrderBy'
+          example: POPULAR
+        - $ref: '#/components/parameters/CatalogOrderDirection'
+        - $ref: '#/components/parameters/PaginationCursor'
+        - $ref: '#/components/parameters/PaginationLimit'
+      responses:
+        '200':
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListCatalogReposResponse'
+              examples:
+                repos:
+                  summary: Successful response
+                  value:
+                    repos:
+                      - id: cm862p99s000008ilegk86af6
+                        name: ComfyUI
+                        description: ComfyUI as a serverless API.
+                        products: [SERVERLESS]
+                        category: image
+                        tags: [comfyui]
+                        official: true
+                        repository:
+                          owner: runpod-workers
+                          name: worker-comfyui
+                          url: https://github.com/runpod-workers/worker-comfyui
+                          ownerAvatarUrl: https://avatars.githubusercontent.com/u/123456?v=4
+                        health:
+                          tier: VERIFIED
+                          reliability: 0.97
+                          computedAt: '2026-11-04T06:00:00Z'
+                        stats:
+                          deploys: 41210
+                          stars: 812
+                          views: 190455
+                        latestRelease:
+                          id: cm8a1b2c3000108l4d5e6f7g8
+                          tag: v5.4.1
+                          releasedAt: '2026-10-28T00:00:00Z'
+                          image: runpod/worker-comfyui:5.4.1-base
+                          deployable: true
+                        createdAt: '2025-03-01T00:00:00Z'
+                        updatedAt: '2026-10-28T00:00:00Z'
+                    pagination:
+                      nextCursor: null
+                      hasNextPage: false
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '413':
+          $ref: '#/components/responses/ResponseTooLargeError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+        '429':
+          $ref: '#/components/responses/TooManyRequestsError'
+        default:
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v2/catalog/repos/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Repo ID, as returned by `GET /v2/catalog/repos`.
+        schema:
+          type: string
+        example: cm862p99s000008ilegk86af6
+    get:
+      operationId: getCatalogRepo
+      x-runpod-scope: catalog:read
+      summary: Get a Hub repo
+      x-mint:
+        metadata:
+          description: Retrieve a Runpod Hub repo with its listed release and the defaults it deploys
+            with.
+      description: |
+        Returns one repo with its listed release, including the GPUs, disk
+        and environment variables the release deploys with. Read the README
+        at `GET /v2/catalog/repos/{id}/readme`.
+      tags: [Catalog]
+      responses:
+        '200':
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogRepoDetail'
+              examples:
+                repo:
+                  summary: Successful response
+                  value:
+                    id: cm862p99s000008ilegk86af6
+                    name: ComfyUI
+                    description: ComfyUI as a serverless API.
+                    products: [SERVERLESS]
+                    category: image
+                    tags: [comfyui]
+                    official: true
+                    repository:
+                      owner: runpod-workers
+                      name: worker-comfyui
+                      url: https://github.com/runpod-workers/worker-comfyui
+                      ownerAvatarUrl: https://avatars.githubusercontent.com/u/123456?v=4
+                    health:
+                      tier: VERIFIED
+                      reliability: 0.97
+                      computedAt: '2026-11-04T06:00:00Z'
+                    stats:
+                      deploys: 41210
+                      stars: 812
+                      views: 190455
+                    license: MIT
+                    latestRelease:
+                      id: cm8a1b2c3000108l4d5e6f7g8
+                      tag: v5.4.1
+                      releasedAt: '2026-10-28T00:00:00Z'
+                      image: runpod/worker-comfyui:5.4.1-base
+                      deployable: true
+                      name: v5.4.1
+                      notes: Adds Flux.2 support.
+                      deploy:
+                        computeType: GPU
+                        endpointType: QUEUE
+                        cpu: null
+                        gpuTypeIds: [NVIDIA GeForce RTX 4090, NVIDIA L4]
+                        gpuCount: 1
+                        containerDiskInGb: 20
+                        gpuCompatibility:
+                          recommendedGpuTypeIds: [NVIDIA GeForce RTX 4090, NVIDIA L4]
+                          incompatibleGpuTypeIds: []
+                          minVramInGb: null
+                          allowedCudaVersions: ['12.8', '12.9']
+                          minCudaVersion: null
+                        volume: null
+                        env:
+                          - key: COMFY_LOG_LEVEL
+                            default: DEBUG
+                            description: Log level for ComfyUI.
+                            required: false
+                    createdAt: '2025-03-01T00:00:00Z'
+                    updatedAt: '2026-10-28T00:00:00Z'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '429':
+          $ref: '#/components/responses/TooManyRequestsError'
+        default:
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v2/catalog/repos/{id}/readme:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Repo ID, as returned by `GET /v2/catalog/repos`.
+        schema:
+          type: string
+        example: cm862p99s000008ilegk86af6
+    get:
+      operationId: getCatalogRepoReadme
+      x-runpod-scope: catalog:read
+      summary: Get a Hub repo README
+      x-mint:
+        metadata:
+          description: Retrieve the Markdown README of a Runpod Hub repo's listed release.
+      description: |
+        Returns the README of the repo's listed release as raw Markdown.
+        Returns `404` when the repo does not exist or its release has no
+        README.
+      tags: [Catalog]
+      responses:
+        '200':
+          $ref: '#/components/responses/Readme'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
         '429':
           $ref: '#/components/responses/TooManyRequestsError'
         default:
@@ -13193,6 +15248,523 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /v2/tags:
+    get:
+      operationId: listTags
+      x-runpod-scope: tags:read
+      summary: List tags
+      x-mint:
+        metadata:
+          description: List the Runpod tags available to the authenticated user.
+      description: |
+        Returns the caller's tags, newest first, cursor-paginated. Tags under
+        the reserved `runpod:` prefix, such as cost centers, are never listed.
+        Follow `pagination.nextCursor` until `hasNextPage` is false.
+      tags: [Tags]
+      parameters:
+        - $ref: '#/components/parameters/PaginationCursor'
+        - $ref: '#/components/parameters/PaginationLimit'
+      responses:
+        '200':
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListTagsResponse'
+              examples:
+                tags:
+                  summary: Successful response
+                  value:
+                    tags:
+                      - id: clz1x9k4a0000qw3h8s7d2f1g
+                        key: env
+                        value: dev
+                        createdAt: '2026-11-04T09:00:00Z'
+                        updatedAt: '2026-11-04T09:00:00Z'
+                    pagination:
+                      nextCursor: null
+                      hasNextPage: false
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '413':
+          $ref: '#/components/responses/ResponseTooLargeError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+        '429':
+          $ref: '#/components/responses/TooManyRequestsError'
+        default:
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      operationId: createTag
+      x-runpod-scope: tags:write
+      summary: Create a tag
+      x-mint:
+        metadata:
+          description: Create a Runpod tag and optionally attach it to pods, clusters, serverless endpoints,
+            and network volumes.
+      description: Creates a tag. Pass `resources` to attach it at creation time; the tag is created and
+        attached in one step, so if any resource cannot be attached, no tag is created.
+      tags: [Tags]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTagRequest'
+            examples:
+              bare:
+                summary: Key and value only
+                value:
+                  key: env
+                  value: dev
+              withResources:
+                summary: With resources attached
+                value:
+                  key: env
+                  value: dev
+                  resources:
+                    - id: p9k2m4n6q8
+                      type: POD
+                    - id: nv_7h3x1q
+                      type: NETWORK_VOLUME
+      responses:
+        '201':
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tag'
+              examples:
+                tag:
+                  summary: Successful response
+                  value:
+                    id: clz1x9k4a0000qw3h8s7d2f1g
+                    key: env
+                    value: dev
+                    createdAt: '2026-11-04T09:00:00Z'
+                    updatedAt: '2026-11-04T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          description: A tag with this key and value already exists, or a resource already carries 25
+            public tags, the most one resource can carry. In the second case the detail names the resource.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/RequestTooLargeError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+        '429':
+          $ref: '#/components/responses/TooManyRequestsError'
+        default:
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v2/tags/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        description: Tag identifier.
+    get:
+      operationId: getTag
+      x-runpod-scope: tags:read
+      summary: Get a tag
+      x-mint:
+        metadata:
+          description: Retrieve a Runpod tag by ID.
+      description: 'Returns one tag. Its ID stays the same when the key or value changes. Returns 404
+        when the tag does not exist, is deleted, is not the caller''s, or is reserved: a cost center ID
+        is a reserved tag, so read it through `GET /v2/cost-centers/{id}`.'
+      tags: [Tags]
+      responses:
+        '200':
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tag'
+              examples:
+                tag:
+                  summary: Successful response
+                  value:
+                    id: clz1x9k4a0000qw3h8s7d2f1g
+                    key: env
+                    value: dev
+                    createdAt: '2026-11-04T09:00:00Z'
+                    updatedAt: '2026-11-04T09:00:00Z'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '429':
+          $ref: '#/components/responses/TooManyRequestsError'
+        default:
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    patch:
+      operationId: updateTag
+      x-runpod-scope: tags:write
+      summary: Update a tag
+      x-mint:
+        metadata:
+          description: Change the key or value of a Runpod tag. Resources it is attached to keep it.
+      description: Changes a tag's key, value, or both. The tag keeps its ID and stays attached to the
+        same resources. Returns 404 when the tag does not exist or is not the caller's.
+      tags: [Tags]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTagRequest'
+            examples:
+              value:
+                summary: Change the value
+                value:
+                  value: prod
+              keyAndValue:
+                summary: Change the key and value
+                value:
+                  key: environment
+                  value: prod
+      responses:
+        '200':
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tag'
+              examples:
+                tag:
+                  summary: Successful response
+                  value:
+                    id: clz1x9k4a0000qw3h8s7d2f1g
+                    key: environment
+                    value: prod
+                    createdAt: '2026-11-04T09:00:00Z'
+                    updatedAt: '2026-11-04T09:30:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          description: Another tag already has this key and value.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/RequestTooLargeError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+        '429':
+          $ref: '#/components/responses/TooManyRequestsError'
+        default:
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      operationId: deleteTag
+      x-runpod-scope: tags:write
+      summary: Delete a tag
+      x-mint:
+        metadata:
+          description: Delete a Runpod tag and remove it from every resource it is attached to.
+      description: 'Deletes a tag and removes it from every resource it is attached to. The resources
+        themselves are unchanged, and nothing needs to be detached first. Returns 404 when the tag does
+        not exist, is already deleted, is not the caller''s, or is reserved: a cost center ID is a reserved
+        tag, so delete it through `DELETE /v2/cost-centers/{id}`.'
+      tags: [Tags]
+      responses:
+        '204':
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: Deleted. Response has no body.
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '429':
+          $ref: '#/components/responses/TooManyRequestsError'
+        default:
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v2/tags/{id}/resources:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        description: Tag identifier.
+    get:
+      operationId: listTagResources
+      x-runpod-scope: tags:read
+      summary: List a tag's resources
+      x-mint:
+        metadata:
+          description: List the Runpod pods, clusters, serverless endpoints, and network volumes a tag
+            is attached to.
+      description: |
+        Returns the resources a tag is attached to, newest attachment first,
+        cursor-paginated. Each entry is the `{type}/{id}` pair
+        `/v2/tags/{id}/resources/{resourceType}/{resourceId}` takes. A tag
+        attached to nothing returns an empty list; one that does not exist, is
+        deleted, is not the caller's, or is reserved returns 404.
+      tags: [Tags]
+      parameters:
+        - $ref: '#/components/parameters/PaginationCursor'
+        - $ref: '#/components/parameters/PaginationLimit'
+      responses:
+        '200':
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListTagResourcesResponse'
+              examples:
+                resources:
+                  summary: Successful response
+                  value:
+                    resources:
+                      - id: p9k2m4n6q8
+                        type: POD
+                      - id: nv_7h3x1q
+                        type: NETWORK_VOLUME
+                    pagination:
+                      nextCursor: null
+                      hasNextPage: false
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '413':
+          $ref: '#/components/responses/ResponseTooLargeError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+        '429':
+          $ref: '#/components/responses/TooManyRequestsError'
+        default:
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v2/tags/{id}/resources/{resourceType}/{resourceId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        description: Tag identifier.
+      - name: resourceType
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ResourceType'
+        description: Kind of resource.
+      - name: resourceId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        description: Resource identifier.
+    put:
+      operationId: attachTagResource
+      x-runpod-scope: tags:write
+      summary: Attach a tag to a resource
+      x-mint:
+        metadata:
+          description: Attach a Runpod tag to a pod, cluster, serverless endpoint, or network volume.
+      description: Attaches a tag to a resource. Repeating the request is a no-op. A resource can carry
+        several tags. Returns 404 when the tag or the resource does not exist or is not the caller's;
+        the detail names a missing resource as `{resourceType}/{resourceId}`.
+      tags: [Tags]
+      responses:
+        '204':
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: Attached. Response has no body.
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          description: The resource already carries 25 public tags, the most one resource can carry.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/RequestTooLargeError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+        '429':
+          $ref: '#/components/responses/TooManyRequestsError'
+        default:
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      operationId: detachTagResource
+      x-runpod-scope: tags:write
+      summary: Remove a tag from a resource
+      x-mint:
+        metadata:
+          description: Remove a Runpod tag from a pod, cluster, serverless endpoint, or network volume.
+      description: Removes a tag from one resource. The tag, the resource and the tag's other attachments
+        are untouched. Returns 404 when the tag does not exist, is not the caller's, or is reserved (a
+        cost center); when the resource does not carry it, so repeating a DELETE that succeeded returns
+        404; or when the resource is not the caller's to change. The detail names that last resource as
+        `{resourceType}/{resourceId}`.
+      tags: [Tags]
+      responses:
+        '204':
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: Removed. Response has no body.
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+        '429':
+          $ref: '#/components/responses/TooManyRequestsError'
+        default:
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v2/audit-logs:
     get:
       operationId: listAuditLogs
@@ -13270,6 +15842,55 @@ paths:
           $ref: '#/components/responses/ResponseTooLargeError'
         '422':
           $ref: '#/components/responses/UnprocessableEntityError'
+        '429':
+          $ref: '#/components/responses/TooManyRequestsError'
+        default:
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v2/billing/balance:
+    get:
+      operationId: getBalance
+      x-runpod-scope: billing:read
+      summary: Get the account balance
+      x-mint:
+        metadata:
+          description: Read your Runpod account balance and billing mode before you deploy.
+      description: 'Returns the balance of the account this request acts for: your own account, the team
+        selected for the request, or your organization. An organization with no billing account answers
+        404.'
+      tags: [Billing]
+      responses:
+        '200':
+          headers:
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimit-Policy'
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Balance'
+              examples:
+                prepaid:
+                  summary: Prepaid account
+                  value:
+                    balanceAmount: 42.18
+                    billingMode: PREPAID
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
         '429':
           $ref: '#/components/responses/TooManyRequestsError'
         default:
