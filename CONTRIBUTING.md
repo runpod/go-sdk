@@ -21,8 +21,10 @@ cd go-sdk
 task build
 ```
 
-The repository carries two modules: the SDK at the root and the code generator in `generator/`, kept
-separate so `oapi-codegen` stays out of what consumers compile. Most tasks run over both.
+The v2 SDK is two modules: the SDK at the root and the code generator in `generator/`, kept
+separate so `oapi-codegen` stays out of what consumers compile. Most tasks run over both. The tree
+carries further modules of its own (`pkg/sdk`, the Pulumi provider under `pkg/pulumi-runpod-native/`
+and `example/sdk`); they are not part of the v2 SDK and nothing below applies to them.
 
 ## Making changes
 
@@ -56,14 +58,16 @@ task generate    # regenerate lib/ from the vendored spec
 ```
 
 Spec corrections belong in the reviewed patch layer, `scripts/fix_spec.py`, which `task spec-test`
-checks offline. Hand-written code lives in `transport/`, `pkg/` and the root package.
+checks offline. Hand-written code lives in the root package, `transport/` and `legacy/`, plus
+`generator/` and `scripts/`; the README's Repo layout names each one.
 
 ## Testing
 
 Unit tests are offline: they drive the generated clients against an `httptest` server and need no
 credentials. The live smoke test in `runpod_live_test.go` runs only when `RUNPOD_API_KEY` is set (put
 it in `.env`, see `.env.example`); it issues one read-only `GET /v2/catalog/gpus` and creates nothing.
-`task test-offline` skips it even when a key is configured, which is what CI does.
+`task test-offline` skips it even when a key is configured. CI runs `go test -race ./...`, where the
+live test skips itself because no key is set.
 
 ## Code style
 

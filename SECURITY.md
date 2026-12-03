@@ -15,4 +15,5 @@ has been exposed, revoke it in the [Runpod console](https://console.runpod.io/us
 ## Supported versions
 
 Security fixes go into the latest release of the `github.com/runpod/go-sdk/v2` module. The `legacy`
-package and older major versions get no backports.
+package and older major versions get no backports. `pkg/sdk`, the earlier SDK, is a separate module
+that is no longer changed, so it gets none either.
