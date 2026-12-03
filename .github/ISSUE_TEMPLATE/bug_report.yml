@@ -1,0 +1,55 @@
+name: Bug report
+description: Something in the Go SDK does not work as documented
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Never paste an API key, a token or a full request header into this issue.
+        Suspected vulnerabilities go to security@runpod.io, not here: see [SECURITY.md](https://github.com/runpod/go-sdk/blob/main/SECURITY.md).
+
+  - type: input
+    id: sdk-version
+    attributes:
+      label: SDK version
+      description: The module version you require, for example v2.1.0.
+    validations:
+      required: true
+
+  - type: input
+    id: go-version
+    attributes:
+      label: Go version and platform
+      description: Output of `go version`, for example go1.25.3 darwin/arm64.
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you expected, and what you got instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: The smallest program that shows the problem. Replace your key with a placeholder.
+      render: go
+    validations:
+      required: true
+
+  - type: textarea
+    id: output
+    attributes:
+      label: Error output
+      description: The error or panic, or the HTTP status and response body the API returned.
+      render: text
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Anything else
+      description: Whether it is reproducible, when it started, what you have already tried.
