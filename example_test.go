@@ -2,12 +2,15 @@ package runpod_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
+	"time"
 
 	runpod "github.com/runpod/go-sdk/v2"
 	"github.com/runpod/go-sdk/v2/lib/pods"
 	"github.com/runpod/go-sdk/v2/lib/types"
+	"github.com/runpod/go-sdk/v2/wait"
 )
 
 // Example is the README's usage section, compiled. It has no output comment, so
@@ -81,4 +84,34 @@ func Example_pagination() {
 		params.Cursor = page.JSON200.Pagination.NextCursor
 	}
 	fmt.Println(len(all))
+}
+
+// Example_wait is the README's wait block, compiled on the same terms: it
+// starts a stopped pod and waits until its new container is up.
+func Example_wait() {
+	ctx := context.Background()
+	client, err := runpod.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	podID := "abc123xyz"
+
+	started := time.Now()
+	res, err := client.Pods.PodActionWithResponse(ctx, podID, pods.PodActionJSONRequestBody{Action: types.PodActionStart})
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := runpod.CheckResponse(res.HTTPResponse, res.Body); err != nil {
+		log.Fatal(err)
+	}
+
+	pod, err := wait.Pod(ctx, client.Pods, podID, wait.StartedAfter(started),
+		wait.WithProgress(func(s wait.State) { log.Printf("%s: %s", s.Elapsed.Round(time.Second), s.Detail) }))
+	if errors.Is(err, wait.ErrTimeout) {
+		log.Fatalf("pod %s still not up: %v", podID, err)
+	}
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(pod.Id, "is up")
 }
