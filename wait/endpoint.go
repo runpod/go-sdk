@@ -33,7 +33,7 @@ type WorkerLister interface {
 // It returns the last worker list read, which on error can be nil.
 func Endpoint(ctx context.Context, c WorkerLister, endpointID string, minWorkers int, opts ...Option) (*types.ListEndpointWorkersResponse, error) {
 	cfg := newConfig(opts)
-	seen := &presence{resource: "endpoint", id: endpointID}
+	seen := newPresence(cfg, "endpoint", endpointID)
 	var list *types.ListEndpointWorkersResponse
 
 	err := until(ctx, "endpoint", endpointID, cfg, func(ctx context.Context) (State, error) {

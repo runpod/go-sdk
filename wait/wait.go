@@ -8,15 +8,18 @@
 //
 // Failures are classified the same way for both:
 //
-//   - 400, 401 and 403 end the wait at once: the request is wrong and every
-//     retry would be answered the same.
-//   - 404, 429, 5xx and network errors are read as "not known yet" and the wait
-//     goes on, because the resource exists and a transient failure must not
+//   - Any 4xx other than 404, 408 and 429 ends the wait at once: the request is
+//     wrong and every retry would be answered the same.
+//   - 404, 408, 429, 5xx and network errors are read as "not known yet" and the
+//     wait goes on, because the resource exists and a transient failure must not
 //     look like a verdict. A resource that keeps answering 404 ends the wait
-//     with ErrNotFound: after 2 consecutive reads once it has been seen, after
-//     12 if it never was (a fresh id can take a moment to become readable).
-//   - A pod in a state it never comes back from ends the wait with
-//     ErrTerminal.
+//     with ErrNotFound: after 10 seconds of 404s once it has been seen, after
+//     60 if it never was (a fresh id can take a moment to become readable). Both
+//     are durations, not read counts, so WithInterval does not change them; at
+//     least 2 consecutive reads are needed either way.
+//   - A pod that can never become ready, because it is in a state it never comes
+//     back from or because WithSSHProbe was asked of a pod that does not expose
+//     22/tcp, ends the wait with ErrTerminal.
 //
 // Every failure is an *Error carrying the resource id and the last observed
 // state.
@@ -38,12 +41,14 @@ const (
 	DefaultInterval = 5 * time.Second
 )
 
-// Consecutive 404s before a wait reports ErrNotFound. A resource that was seen
-// gets two, so a single short read is not taken as a deletion; one that was
-// never seen gets more, since a fresh id can lag behind the create.
+// How long a run of 404s lasts before a wait reports ErrNotFound. A resource
+// that was seen gets a short grace, so a single short read is not taken as a
+// deletion; one that was never seen gets longer, since a fresh id can lag behind
+// the create. Either way at least minMisses consecutive reads must have missed.
 const (
-	missesBeforeGone  = 2
-	missesBeforeKnown = 12
+	goneAfter    = 10 * time.Second
+	unknownAfter = 60 * time.Second
+	minMisses    = 2
 )
 
 var (
@@ -57,7 +62,8 @@ var (
 	// it is not visible to this API key.
 	ErrNotFound = errors.New("not found")
 	// ErrTerminal means the resource exists but can never become ready, such
-	// as a pod that is EXITED, TERMINATED or in ERROR.
+	// as a pod that is EXITED, TERMINATED or in ERROR, or a pod without 22/tcp
+	// that WithSSHProbe was asked to wait on.
 	ErrTerminal = errors.New("in a terminal state")
 )
 
@@ -221,10 +227,15 @@ func isFatal(err error) bool {
 	}
 	var apiErr *runpod.APIError
 	if errors.As(err, &apiErr) {
-		switch apiErr.StatusCode {
-		case http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden:
-			return true
+		code := apiErr.StatusCode
+		if code < 400 || code >= 500 {
+			return false
 		}
+		switch code {
+		case http.StatusNotFound, http.StatusRequestTimeout, http.StatusTooManyRequests:
+			return false
+		}
+		return true
 	}
 	return false
 }
@@ -234,11 +245,17 @@ func isNotFound(err error) bool {
 	return errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound
 }
 
-// presence counts consecutive 404s for one resource.
+// presence tracks a run of consecutive 404s for one resource.
 type presence struct {
 	resource, id string
+	now          func() time.Time
 	seen         bool
 	missed       int
+	firstMiss    time.Time
+}
+
+func newPresence(c *config, resource, id string) *presence {
+	return &presence{resource: resource, id: id, now: c.now}
 }
 
 func (p *presence) found() { p.seen, p.missed = true, 0 }
@@ -248,15 +265,22 @@ func (p *presence) found() { p.seen, p.missed = true, 0 }
 func (p *presence) reset() { p.missed = 0 }
 
 func (p *presence) miss() (State, error) {
+	if p.missed == 0 {
+		p.firstMiss = p.now()
+	}
 	p.missed++
+	grace := unknownAfter
 	if p.seen {
-		if p.missed >= missesBeforeGone {
+		grace = goneAfter
+	}
+	if p.missed >= minMisses && p.now().Sub(p.firstMiss) >= grace {
+		if p.seen {
 			return State{}, fmt.Errorf("%w: %s %s was deleted while waiting", ErrNotFound, p.resource, p.id)
 		}
-		return State{Detail: p.resource + " not found in the last read"}, nil
+		return State{}, fmt.Errorf("%w: %s %s was not readable for %s", ErrNotFound, p.resource, p.id, p.now().Sub(p.firstMiss).Round(time.Second))
 	}
-	if p.missed >= missesBeforeKnown {
-		return State{}, fmt.Errorf("%w: %s %s was not readable in %d consecutive reads", ErrNotFound, p.resource, p.id, p.missed)
+	if p.seen {
+		return State{Detail: p.resource + " not found in the last read"}, nil
 	}
 	return State{Detail: p.resource + " not readable yet"}, nil
 }

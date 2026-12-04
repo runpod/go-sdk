@@ -206,14 +206,37 @@ func TestPod_NotFound(t *testing.T) {
 	t.Run("never readable", func(t *testing.T) {
 		c := podsOf(t, status(http.StatusNotFound))
 		_, err := Pod(context.Background(), c, "pod1", newClock().option())
-		if !errors.Is(err, ErrNotFound) || c.calls != missesBeforeKnown {
+		// Reads every DefaultInterval: the 60s grace is spent after 13 of them.
+		if !errors.Is(err, ErrNotFound) || c.calls != 13 {
+			t.Fatalf("err = %v, calls = %d", err, c.calls)
+		}
+	})
+	t.Run("grace does not depend on the interval", func(t *testing.T) {
+		for _, interval := range []time.Duration{500 * time.Millisecond, time.Minute} {
+			c := podsOf(t, status(http.StatusNotFound))
+			clock := newClock()
+			start := clock.t
+			_, err := Pod(context.Background(), c, "pod1", clock.option(), WithInterval(interval), WithTimeout(time.Hour))
+			if !errors.Is(err, ErrNotFound) {
+				t.Fatalf("interval %s: err = %v, want ErrNotFound", interval, err)
+			}
+			if got := clock.t.Sub(start); got < unknownAfter || got >= unknownAfter+interval {
+				t.Fatalf("interval %s: gave up after %s, want %s", interval, got, unknownAfter)
+			}
+		}
+	})
+	t.Run("deleted while waiting is quick at a long interval", func(t *testing.T) {
+		c := podsOf(t, pod(types.PodStatusRunning, nil), status(http.StatusNotFound))
+		_, err := Pod(context.Background(), c, "pod1", newClock().option(), WithInterval(time.Minute), WithTimeout(time.Hour))
+		if !errors.Is(err, ErrNotFound) || c.calls != 3 {
 			t.Fatalf("err = %v, calls = %d", err, c.calls)
 		}
 	})
 	t.Run("deleted while waiting", func(t *testing.T) {
-		c := podsOf(t, pod(types.PodStatusRunning, nil), status(http.StatusNotFound), status(http.StatusNotFound))
+		// 404s at 5s, 10s and 15s: the third is 10s after the first.
+		c := podsOf(t, pod(types.PodStatusRunning, nil), status(http.StatusNotFound))
 		_, err := Pod(context.Background(), c, "pod1", newClock().option())
-		if !errors.Is(err, ErrNotFound) || c.calls != 3 {
+		if !errors.Is(err, ErrNotFound) || c.calls != 4 {
 			t.Fatalf("err = %v, calls = %d", err, c.calls)
 		}
 	})
@@ -232,7 +255,10 @@ func TestPod_NotFound(t *testing.T) {
 }
 
 func TestPod_FatalStatuses(t *testing.T) {
-	for _, code := range []int{http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden} {
+	for _, code := range []int{
+		http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden,
+		http.StatusMethodNotAllowed, http.StatusConflict, http.StatusUnprocessableEntity,
+	} {
 		t.Run(http.StatusText(code), func(t *testing.T) {
 			c := podsOf(t, status(code))
 			progress := 0
@@ -250,6 +276,7 @@ func TestPod_FatalStatuses(t *testing.T) {
 
 func TestPod_TransientFailuresKeepWaiting(t *testing.T) {
 	c := podsOf(t,
+		status(http.StatusRequestTimeout),
 		status(http.StatusTooManyRequests),
 		status(http.StatusInternalServerError),
 		status(http.StatusServiceUnavailable),
@@ -259,8 +286,8 @@ func TestPod_TransientFailuresKeepWaiting(t *testing.T) {
 	if _, err := Pod(context.Background(), c, "pod1", newClock().option()); err != nil {
 		t.Fatal(err)
 	}
-	if c.calls != 5 {
-		t.Fatalf("calls = %d, want 5", c.calls)
+	if c.calls != 6 {
+		t.Fatalf("calls = %d, want 6", c.calls)
 	}
 }
 
@@ -354,6 +381,7 @@ func TestPod_DeadlineDuringSleepReportsElapsed(t *testing.T) {
 func TestPod_SSHProbe(t *testing.T) {
 	withSSH := func(up int) reply {
 		r := pod(types.PodStatusRunning, runpod.Ptr(up))
+		r.body.(*types.Pod).Ports = []string{"8888/http", "22/tcp"}
 		r.body.(*types.Pod).Ssh.Direct = &types.PodSshEndpoint{Host: "203.0.113.10", Port: 22022}
 		return r
 	}
@@ -368,7 +396,12 @@ func TestPod_SSHProbe(t *testing.T) {
 		}
 		return nil
 	}
-	c := podsOf(t, pod(types.PodStatusRunning, runpod.Ptr(1)), withSSH(2), withSSH(3))
+	withPort := func(up int) reply {
+		r := pod(types.PodStatusRunning, runpod.Ptr(up))
+		r.body.(*types.Pod).Ports = []string{"22/tcp"}
+		return r
+	}
+	c := podsOf(t, withPort(1), withSSH(2), withSSH(3))
 	var details []string
 	_, err := Pod(context.Background(), c, "pod1", newClock().option(), WithSSHProbe(),
 		func(cfg *config) { cfg.probe = probe },
@@ -383,6 +416,25 @@ func TestPod_SSHProbe(t *testing.T) {
 	}
 	if strings.Join(details, "|") != strings.Join(want, "|") {
 		t.Fatalf("details = %q, want %q", details, want)
+	}
+}
+
+func TestPod_SSHProbeNeedsPort22(t *testing.T) {
+	for _, ports := range [][]string{nil, {"8888/http"}, {"22/udp"}} {
+		for _, status := range []types.PodStatus{types.PodStatusProvisioning, types.PodStatusRunning} {
+			r := pod(status, runpod.Ptr(5))
+			r.body.(*types.Pod).Ports = ports
+			c := podsOf(t, r)
+			_, err := Pod(context.Background(), c, "pod1", newClock().option(), WithSSHProbe())
+			if !errors.Is(err, ErrTerminal) || c.calls != 1 || !strings.Contains(err.Error(), "22/tcp") {
+				t.Fatalf("ports %v, status %s: err = %v, calls = %d", ports, status, err, c.calls)
+			}
+		}
+	}
+	// Without the probe, ports do not matter.
+	c := podsOf(t, pod(types.PodStatusRunning, runpod.Ptr(5)))
+	if _, err := Pod(context.Background(), c, "pod1", newClock().option()); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -503,7 +555,7 @@ func TestEndpoint_DeletedWhileWaiting(t *testing.T) {
 		status(http.StatusNotFound),
 	}}}
 	_, err := Endpoint(context.Background(), c, "ep1", 1, newClock().option())
-	if !errors.Is(err, ErrNotFound) || c.calls != 3 {
+	if !errors.Is(err, ErrNotFound) || c.calls != 4 {
 		t.Fatalf("err = %v, calls = %d", err, c.calls)
 	}
 }

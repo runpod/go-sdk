@@ -32,8 +32,10 @@ func StartedAfter(t time.Time) Option {
 
 // WithSSHProbe makes Pod also wait until an SSH server answers on the pod's
 // direct SSH address. A port being allocated does not mean anything listens on
-// it: an image that runs no SSH server never passes. The probe reads the
-// server's identification banner and never authenticates. Endpoint ignores it.
+// it: an image that runs no SSH server never passes. A pod that does not expose
+// 22/tcp has no direct address, so the wait ends at once with ErrTerminal; an
+// SSH server on any other port is not probed. The probe reads the server's
+// identification banner and never authenticates. Endpoint ignores it.
 func WithSSHProbe() Option {
 	return func(c *config) { c.ssh = true }
 }
@@ -45,7 +47,7 @@ func WithSSHProbe() Option {
 // It returns the last pod read, which on error can be nil.
 func Pod(ctx context.Context, c PodGetter, podID string, opts ...Option) (*types.Pod, error) {
 	cfg := newConfig(opts)
-	seen := &presence{resource: "pod", id: podID}
+	seen := newPresence(cfg, "pod", podID)
 	var pod *types.Pod
 
 	err := until(ctx, "pod", podID, cfg, func(ctx context.Context) (State, error) {
@@ -77,8 +79,13 @@ func podState(ctx context.Context, cfg *config, pod *types.Pod) (State, error) {
 	case types.PodStatusExited, types.PodStatusTerminated, types.PodStatusError:
 		status := strings.ToLower(string(pod.Status))
 		return State{Detail: "pod " + status}, fmt.Errorf("%w: pod %s is %s", ErrTerminal, pod.Id, status)
-	case types.PodStatusRunning:
-	default:
+	}
+	// The direct SSH address exists only for a pod that exposes 22/tcp, and the
+	// ports are fixed when the pod is created, so waiting would never end.
+	if cfg.ssh && !exposesSSH(pod.Ports) {
+		return State{Detail: "pod does not expose 22/tcp"}, fmt.Errorf("%w: pod %s does not expose 22/tcp, so it has no direct ssh address to probe", ErrTerminal, pod.Id)
+	}
+	if pod.Status != types.PodStatusRunning {
 		return State{Detail: "pod " + strings.ToLower(string(pod.Status))}, nil
 	}
 
@@ -107,6 +114,15 @@ func podState(ctx context.Context, cfg *config, pod *types.Pod) (State, error) {
 		return State{Detail: "container up, ssh not answering: " + err.Error()}, nil
 	}
 	return State{Ready: true, Detail: "ssh answering at " + addr}, nil
+}
+
+func exposesSSH(ports []string) bool {
+	for _, p := range ports {
+		if strings.EqualFold(strings.TrimSpace(p), "22/tcp") {
+			return true
+		}
+	}
+	return false
 }
 
 const probeTimeout = 5 * time.Second
