@@ -3,6 +3,16 @@
 This file is maintained by hand, newest release first. See the Releasing
 section of [README.md](README.md) for the tagging procedure.
 
+## v2.5.0
+
+- New `wait` package: `wait.Pod` and `wait.Endpoint` block until a pod's
+  container is up or an endpoint has a minimum of workers up on its current
+  configuration. Bounded by a timeout, polled at a fixed interval, with a
+  progress callback and a `*wait.Error` carrying the resource id and last
+  state (`ErrTimeout`, `ErrInterrupted`, `ErrNotFound`, `ErrTerminal`).
+  `wait.StartedAfter` covers a pod start or restart, `wait.WithSSHProbe` waits
+  for an SSH server.
+
 ## v2.4.0
 
 Regenerated from the 2026-12-01 released REST v2 spec, the profile a production
