@@ -206,13 +206,15 @@ list, err := wait.Endpoint(ctx, client.Serverless, endpointID, minWorkers)
   visible without sending one.
 
 Defaults: 10 minutes, a poll every 5 seconds (`WithTimeout`, `WithInterval`;
-a deadline on `ctx` also applies), and `WithProgress` reports every poll. A
-400, 401 or 403 ends the wait at once; 404, 429, 5xx and network errors are
-retried. A failed wait returns a `*wait.Error` with the resource id and the
+a deadline on `ctx` also applies), and `WithProgress` reports every poll. Any
+4xx other than 404, 408 and 429 ends the wait at once; 404, 408, 429, 5xx and
+network errors are retried, and a resource that keeps answering 404 ends the
+wait with `wait.ErrNotFound` after 10 seconds once it has been seen, or 60 if
+it never was. A failed wait returns a `*wait.Error` with the resource id and the
 last state; match it with `errors.Is` against `wait.ErrTimeout`,
 `wait.ErrInterrupted`, `wait.ErrNotFound` (the resource disappeared or never
 became readable) or `wait.ErrTerminal` (a pod that is `EXITED`, `TERMINATED`
-or in `ERROR`).
+or in `ERROR`, or `WithSSHProbe` on a pod that does not expose 22/tcp).
 
 ## Repo layout
 
