@@ -358,7 +358,7 @@ an `httptest` stub and pins, as plain strings:
 - the fields the row's success reply carries survive decoding into the typed
   result, so a renamed JSON tag on one of them cannot leave it silently empty.
   Replies are minimal, so a field the reply leaves out (and the items of a list
-  reply) is not pinned;
+  reply) is not pinned by the row; the tag check below covers those;
 - `errors`: which error statuses get their own `ApplicationproblemJSON<status>`
   field. Every other status must land in `ApplicationproblemJSONDefault`,
   so a spec change that gives a status its own field, and so silently empties
@@ -382,6 +382,16 @@ so a regeneration that adds an operation cannot pass without a test for it.
 response without a JSON `Content-Type` fills no typed field, a JSON body that
 does not decode returns an error and no status, an undeclared success status
 decodes as a problem, and `Retry-After` is parsed on a 429.
+
+A row only checks the fields it sends or receives, so
+`generator/tags_test.go` closes that gap for the types: it compares the json tags
+of every schema struct in `lib/types` (nested inline structs included) with the
+spec's properties and `required` lists. A renamed, missing or extra tag, or an
+`omitempty` that disagrees with `required`, fails `go -C generator test`, whatever
+the rows send. It cannot see a change made to the spec and the generated code
+together, such as a patch in `scripts/fix_spec.py` that renames a property. The
+union wrapper types hold raw JSON and are not compared (their variants are, as
+schemas of their own); query parameter and header names stay with the rows.
 
 The tests go through a plain `http.Client`, not the retry transport, so a 429
 or 5xx is parsed once and at once. They are not under `lib/` because
