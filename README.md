@@ -353,10 +353,12 @@ an `httptest` stub and pins, as plain strings:
 
 - `request`: the method, the escaped path and the query sorted by name;
 - `headers`: the header parameters the operation sends;
-- `body`: the request body as canonical JSON;
+- `body`: the request body as canonical JSON, with the fields the row sets;
 - `success`: which result fields the success response fills;
-- every field of the success reply survives decoding into the typed result, so
-  a renamed JSON tag cannot leave a field silently empty;
+- the fields the row's success reply carries survive decoding into the typed
+  result, so a renamed JSON tag on one of them cannot leave it silently empty.
+  Replies are minimal, so a field the reply leaves out (and the items of a list
+  reply) is not pinned;
 - `errors`: which error statuses get their own `ApplicationproblemJSON<status>`
   field. Every other status must land in `ApplicationproblemJSONDefault`,
   so a spec change that gives a status its own field, and so silently empties
