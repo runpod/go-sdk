@@ -69,6 +69,11 @@ it in `.env`, see `.env.example`); it issues one read-only `GET /v2/catalog/gpus
 `task test-offline` skips it even when a key is configured. CI runs `go test -race ./...`, where the
 live test skips itself because no key is set.
 
+The `libtest/` tables pin what each generated operation sends and returns; the README's "Behaviour
+tests of the generated client" subsection explains the rows and how to add one. A regeneration pull
+request must update the matching rows and explain in its description anything that changes for
+callers.
+
 ## Code style
 
 `gofmt`, plus the linter set in `.golangci.yaml` that the Runpod Go repositories share. `task lint`

@@ -225,6 +225,7 @@ internal/agent/        hand-written: AI-agent detection for the User-Agent
 example_test.go        hand-written: the usage example above, compiled
 transport/             hand-written: the shared retry and rate-limit RoundTrippers
 wait/                  hand-written: waits until a pod or an endpoint is ready
+libtest/               hand-written: behaviour tests of the generated clients, one table per area
 legacy/                hand-written: deprecated GraphQL client, see below
 generator/             hand-written: its own module — splits the spec per tag, runs oapi-codegen
 scripts/               hand-written: the spec patch registry, its normalizer and tests
@@ -316,6 +317,9 @@ published sentence, or moving the node it sits on, prints one
 generated from prose and a stale cleanup must not hold up an SDK regeneration. A wording upstream has since adopted, however it is
 wrapped, counts as applied and says nothing.
 
+A regeneration that adds an operation fails `TestEveryOperationHasARow` until
+the operation has a row in `libtest/`; see Testing below.
+
 ## Testing
 
 Two tiers, both under `task test`:
@@ -324,7 +328,9 @@ Two tiers, both under `task test`:
   rate-limit pacing tests in `transport/` (backoff, jitter, `Retry-After`,
   which methods may replay, `RateLimit` waits)
   plus client-wiring tests in `runpod_test.go` that drive the generated catalog
-  and global volumes clients against an `httptest` server. `task spec-test` covers the patch layer
+  and global volumes clients against an `httptest` server, plus the behaviour
+  tests of every generated operation in `libtest/`, described below.
+  `task spec-test` covers the patch layer
   separately (Python, no Go toolchain needed).
 - **Live smoke** (opt-in): `runpod_live_test.go` runs only when
   `RUNPOD_API_KEY` is set, and issues a single read-only
@@ -335,6 +341,82 @@ Two tiers, both under `task test`:
 task test           # both tiers when a key is present in .env
 task test-offline   # offline tier only, even with a key configured
 ```
+
+### Behaviour tests of the generated client
+
+`task generate` reproduces `lib/` from the spec. `libtest/` covers what that
+generated code does at runtime: 129 operations in 15 areas, the 14
+`runpod.Client` fields plus `signup`, which is not on that client and is
+covered through its own. Each area has a table in `libtest/<area>_test.go` with
+one row per operation. A row calls the operation through `runpod.New` against
+an `httptest` stub and pins, as plain strings:
+
+- `request`: the method, the escaped path and the query sorted by name;
+- `headers`: the header parameters the operation sends;
+- `body`: the request body as canonical JSON;
+- `success`: which result fields the success response fills;
+- every field of the success reply survives decoding into the typed result, so
+  a renamed JSON tag cannot leave a field silently empty;
+- `errors`: which error statuses get their own `ApplicationproblemJSON<status>`
+  field. Every other status must land in `ApplicationproblemJSONDefault`,
+  so a spec change that gives a status its own field, and so silently empties
+  the Default field a caller was checking, fails here.
+- `successHeaders`: which response-header fields the success reply binds on
+  its `Headers<status>` result field (`RateLimit RateLimitPolicy` unless the
+  row says otherwise);
+- `bareStatuses`: the error statuses whose response binds no header field,
+  because the spec declares none for them or for `default`. Every other error
+  status must bind `RateLimit` and `RateLimitPolicy`, plus `RetryAfter` on 429
+  and on any status listed in `retryAfterStatuses`.
+  The stub sends every declared response header on every reply, and each bound
+  field is checked against the value sent, so a renamed header or a changed
+  type fails here;
+- `anonymous`: set on the operations that declare no security (signup), which
+  must send no `Authorization` header; every other row expects the API key.
+
+`TestEveryOperationHasARow` fails when a client has an operation with no row,
+so a regeneration that adds an operation cannot pass without a test for it.
+`parser_test.go` pins, once, the parser behaviour every operation shares: a
+response without a JSON `Content-Type` fills no typed field, a JSON body that
+does not decode returns an error and no status, an undeclared success status
+decodes as a problem, and `Retry-After` is parsed on a 429.
+
+The tests go through a plain `http.Client`, not the retry transport, so a 429
+or 5xx is parsed once and at once. They are not under `lib/` because
+`task generate` replaces that directory wholesale.
+
+**When a regeneration fails a row**, the failure names the operation and
+prints `got` and `want`:
+
+```
+--- FAIL: TestPods/ListPods
+    statuses with their own problem field
+     got: 401 403 404 413 422 429
+    want: 401 403 413 422 429
+```
+
+1. Find the cause in the same PR: the spec diff (`task spec-pull`), a patch in
+   `scripts/fix_spec.py`, `generator/main.go`, or an oapi-codegen bump in
+   `generator/go.mod`.
+2. Decide whether the change is intended. If it is, paste the `got` value into
+   the row, and say what changed for callers in the PR description and, at
+   release, in `CHANGELOG.md`. There is no `-update` flag on purpose: each
+   changed row is one a reviewer reads.
+3. If it is not intended, fix the input (spec patch, generator), never `lib/`,
+   and regenerate.
+
+A compile error in `libtest/` (`unknown field ... in struct literal`) means a
+parameter or body field was renamed or removed. That is a breaking change for
+callers too; treat it the same way.
+
+**Adding a row.** Derive every string from the spec, not from a test run: the
+path, the parameter names, the statuses and the response headers each
+operation declares. Set every optional query and header parameter, and use a
+path id that contains a `/` in at least one row per area, to pin segment
+escaping. Follow `libtest/pods_test.go`, which also shows a separate test
+function (`TestPodActionAlsoSucceedsWith204`) for a case a row cannot express,
+such as a second success status. A new area also gets a line in the `areas`
+registry in `libtest/coverage_test.go`.
 
 ## CI
 
