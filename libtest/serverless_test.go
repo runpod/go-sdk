@@ -2,17 +2,12 @@ package libtest
 
 import (
 	"context"
-	"testing"
 	"time"
 
 	runpod "github.com/runpod/go-sdk/v2"
 	"github.com/runpod/go-sdk/v2/lib/serverless"
 	"github.com/runpod/go-sdk/v2/lib/types"
 )
-
-func TestServerless(t *testing.T) {
-	testOperations(t, serverlessOperations)
-}
 
 var serverlessOperations = []operation{
 	{

@@ -1,6 +1,7 @@
 package libtest
 
 import (
+	"maps"
 	"reflect"
 	"slices"
 	"sort"
@@ -29,6 +30,17 @@ var areas = map[string][]operation{
 	"Signup":         signupOperations,
 	"Tags":           tagsOperations,
 	"Templates":      templatesOperations,
+}
+
+// TestOperations runs every table in areas, one subtest per area, so that
+// registering a table is what runs it. TestEveryOperationHasARow checks that
+// each table is complete; this is what makes each one execute.
+func TestOperations(t *testing.T) {
+	for _, name := range slices.Sorted(maps.Keys(areas)) {
+		t.Run(name, func(t *testing.T) {
+			testOperations(t, areas[name])
+		})
+	}
 }
 
 // TestEveryOperationHasARow is what makes the tables a gate rather than a

@@ -2,16 +2,11 @@ package libtest
 
 import (
 	"context"
-	"testing"
 
 	runpod "github.com/runpod/go-sdk/v2"
 	"github.com/runpod/go-sdk/v2/lib/clusters"
 	"github.com/runpod/go-sdk/v2/lib/types"
 )
-
-func TestClusters(t *testing.T) {
-	testOperations(t, clustersOperations)
-}
 
 var clustersOperations = []operation{
 	{

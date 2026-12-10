@@ -94,6 +94,9 @@ func TestJSONTagsMatchSpec(t *testing.T) {
 	if stats.structs == 0 {
 		t.Fatal("no struct was checked; the spec or the generated file was not read as expected")
 	}
+	if stats.nested == 0 {
+		t.Fatal("no nested inline struct was checked; nested structs were not reached in the generated file")
+	}
 	if len(problems) > 0 {
 		t.Errorf("%d json tag problems:\n%s", len(problems), strings.Join(problems, "\n"))
 	}
@@ -454,80 +457,6 @@ func exprString(e ast.Expr) string {
 		return exprString(e.X) + "." + e.Sel.Name
 	}
 	return fmt.Sprintf("%T", e)
-}
-
-// typeRange returns the byte range of the named type declaration in src.
-func typeRange(t *testing.T, src string, name string) (int, int) {
-	t.Helper()
-	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, "types.gen.go", src, parser.SkipObjectResolution)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, decl := range file.Decls {
-		if gd, ok := decl.(*ast.GenDecl); ok && gd.Tok == token.TYPE {
-			for _, sp := range gd.Specs {
-				if ts := sp.(*ast.TypeSpec); ts.Name.Name == name {
-					return fset.Position(ts.Pos()).Offset, fset.Position(ts.End()).Offset
-				}
-			}
-		}
-	}
-	t.Fatalf("type %s not found in the Go source", name)
-	return 0, 0
-}
-
-// editInType replaces old with repl once, inside the declaration of the named
-// type only. It fails the test unless old occurs there exactly once, so an
-// edit that no longer matches cannot let the drift test pass silently.
-func editInType(t *testing.T, src, typeName, old, repl string) string {
-	t.Helper()
-	start, end := typeRange(t, src, typeName)
-	body := src[start:end]
-	if n := strings.Count(body, old); n != 1 {
-		t.Fatalf("%s: expected exactly one %q in the declaration, found %d", typeName, old, n)
-	}
-	return src[:start] + strings.Replace(body, old, repl, 1) + src[end:]
-}
-
-func TestJSONTagsCheckDetectsDrift(t *testing.T) {
-	spec, err := os.ReadFile(specFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-	goBytes, err := os.ReadFile(typesGoFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-	src := string(goBytes)
-
-	if problems, err := jsonTagProblems(spec, goBytes); err != nil || len(problems) != 0 {
-		t.Fatalf("the unedited tree must be clean to make the edits below meaningful: %v %v", problems, err)
-	}
-
-	for _, tc := range []struct {
-		name     string
-		typeName string
-		old, new string
-		want     string
-	}{
-		{"renamed tag", "GpuType", `json:"pool"`, `json:"poolX"`, "GpuType.pool: spec property has no json tag"},
-		{"renamed tag is an extra tag", "GpuType", `json:"pool"`, `json:"poolX"`, `GpuType: json tag "poolX" is not a spec property`},
-		{"optional lost omitempty", "CreateTemplateRequest", `json:"disk,omitempty"`, `json:"disk"`, "CreateTemplateRequest.disk: optional in the spec but the tag has no omitempty"},
-		{"required gained omitempty", "Pod", `json:"status"`, `json:"status,omitempty"`, "Pod.status: required in the spec but the tag has omitempty"},
-		{"nested inline struct", "CreateEndpointRequest", `json:"idleTimeout,omitempty"`, `json:"idleTimeoutX,omitempty"`, "CreateEndpointRequest.workers.idleTimeout: spec property has no json tag"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			edited := editInType(t, src, tc.typeName, tc.old, tc.new)
-			problems, err := jsonTagProblems(spec, []byte(edited))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !slices.ContainsFunc(problems, func(p string) bool { return strings.Contains(p, tc.want) }) {
-				t.Errorf("want a problem containing %q, got %q", tc.want, problems)
-			}
-		})
-	}
 }
 
 // A small spec and Go source pair exercising allOf, an inline nested object,

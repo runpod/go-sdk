@@ -2,17 +2,12 @@ package libtest
 
 import (
 	"context"
-	"testing"
 	"time"
 
 	runpod "github.com/runpod/go-sdk/v2"
 	"github.com/runpod/go-sdk/v2/lib/billing"
 	"github.com/runpod/go-sdk/v2/lib/types"
 )
-
-func TestBilling(t *testing.T) {
-	testOperations(t, billingOperations)
-}
 
 var billingOperations = []operation{
 	{

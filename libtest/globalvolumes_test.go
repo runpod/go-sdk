@@ -2,15 +2,10 @@ package libtest
 
 import (
 	"context"
-	"testing"
 
 	runpod "github.com/runpod/go-sdk/v2"
 	"github.com/runpod/go-sdk/v2/lib/globalvolumes"
 )
-
-func TestGlobalVolumes(t *testing.T) {
-	testOperations(t, globalvolumesOperations)
-}
 
 var globalvolumesOperations = []operation{
 	{

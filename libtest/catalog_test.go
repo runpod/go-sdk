@@ -2,16 +2,11 @@ package libtest
 
 import (
 	"context"
-	"testing"
 
 	runpod "github.com/runpod/go-sdk/v2"
 	"github.com/runpod/go-sdk/v2/lib/catalog"
 	"github.com/runpod/go-sdk/v2/lib/types"
 )
-
-func TestCatalog(t *testing.T) {
-	testOperations(t, catalogOperations)
-}
 
 var catalogOperations = []operation{
 	{

@@ -2,16 +2,11 @@ package libtest
 
 import (
 	"context"
-	"testing"
 	"time"
 
 	runpod "github.com/runpod/go-sdk/v2"
 	"github.com/runpod/go-sdk/v2/lib/auditlogs"
 )
-
-func TestAuditLogs(t *testing.T) {
-	testOperations(t, auditlogsOperations)
-}
 
 var auditlogsOperations = []operation{
 	{

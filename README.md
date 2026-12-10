@@ -345,10 +345,11 @@ task test-offline   # offline tier only, even with a key configured
 ### Behaviour tests of the generated client
 
 `task generate` reproduces `lib/` from the spec. `libtest/` covers what that
-generated code does at runtime: 129 operations in 15 areas, the 14
-`runpod.Client` fields plus `signup`, which is not on that client and is
-covered through its own. Each area has a table in `libtest/<area>_test.go` with
-one row per operation. A row calls the operation through `runpod.New` against
+generated code does at runtime: every operation in every area, including
+`signup`, which is not on `runpod.Client` and is covered through its own client.
+Each area has a table in `libtest/<area>_test.go` with one row per operation,
+registered in `areas` in `libtest/coverage_test.go`, and `TestOperations` runs
+every registered table. A row calls the operation through `runpod.New` against
 an `httptest` stub and pins, as plain strings:
 
 - `request`: the method, the escaped path and the query sorted by name;
@@ -401,7 +402,7 @@ or 5xx is parsed once and at once. They are not under `lib/` because
 prints `got` and `want`:
 
 ```
---- FAIL: TestPods/ListPods
+--- FAIL: TestOperations/Pods/ListPods
     statuses with their own problem field
      got: 401 403 404 413 422 429
     want: 401 403 413 422 429

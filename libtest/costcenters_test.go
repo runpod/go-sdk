@@ -2,16 +2,11 @@ package libtest
 
 import (
 	"context"
-	"testing"
 
 	runpod "github.com/runpod/go-sdk/v2"
 	"github.com/runpod/go-sdk/v2/lib/costcenters"
 	"github.com/runpod/go-sdk/v2/lib/types"
 )
-
-func TestCostCenters(t *testing.T) {
-	testOperations(t, costcentersOperations)
-}
 
 var costcentersOperations = []operation{
 	{

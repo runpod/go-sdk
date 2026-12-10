@@ -2,16 +2,11 @@ package libtest
 
 import (
 	"context"
-	"testing"
 
 	runpod "github.com/runpod/go-sdk/v2"
 	"github.com/runpod/go-sdk/v2/lib/networkvolumes"
 	"github.com/runpod/go-sdk/v2/lib/types"
 )
-
-func TestNetworkVolumes(t *testing.T) {
-	testOperations(t, networkVolumesOperations)
-}
 
 var networkVolumesOperations = []operation{
 	{

@@ -2,16 +2,11 @@ package libtest
 
 import (
 	"context"
-	"testing"
 
 	runpod "github.com/runpod/go-sdk/v2"
 	"github.com/runpod/go-sdk/v2/lib/tags"
 	"github.com/runpod/go-sdk/v2/lib/types"
 )
-
-func TestTags(t *testing.T) {
-	testOperations(t, tagsOperations)
-}
 
 var tagsOperations = []operation{
 	{

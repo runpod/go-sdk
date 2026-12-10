@@ -2,14 +2,9 @@ package libtest
 
 import (
 	"context"
-	"testing"
 
 	"github.com/runpod/go-sdk/v2/lib/signup"
 )
-
-func TestSignup(t *testing.T) {
-	testOperations(t, signupOperations)
-}
 
 // Only 422 and 429 declare response headers; the other statuses and the
 // default declare none, so they bind no header field.

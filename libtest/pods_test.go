@@ -10,10 +10,6 @@ import (
 	"github.com/runpod/go-sdk/v2/lib/types"
 )
 
-func TestPods(t *testing.T) {
-	testOperations(t, podsOperations)
-}
-
 func TestPodActionAlsoSucceedsWith204(t *testing.T) {
 	// PodAction has two success statuses, 200 and 204; the row covers 200.
 	client, received := stubWithHeaders(t, reply{204, "", ""}, responseHeaders())
