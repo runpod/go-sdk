@@ -150,7 +150,9 @@ type ClientInterface interface {
 	// Permanently deletes a global volume and its stored data. Fails with
 	// `409` while the volume is still mounted: terminate every pod that
 	// mounts it (stopped pods count) and detach it from every serverless
-	// endpoint first. Nothing is detached or terminated on your behalf.
+	// endpoint first. It also fails with `409` while volumes forked from it
+	// exist; delete them first. Nothing is detached, terminated or deleted on
+	// your behalf.
 	//
 	// Corresponds with DELETE /v2/global-volumes/{id} (the `DeleteGlobalVolume` operationId).
 	DeleteGlobalVolume(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -255,7 +257,9 @@ func (c *Client) CreateGlobalVolume(ctx context.Context, body CreateGlobalVolume
 // Permanently deletes a global volume and its stored data. Fails with
 // `409` while the volume is still mounted: terminate every pod that
 // mounts it (stopped pods count) and detach it from every serverless
-// endpoint first. Nothing is detached or terminated on your behalf.
+// endpoint first. It also fails with `409` while volumes forked from it
+// exist; delete them first. Nothing is detached, terminated or deleted on
+// your behalf.
 //
 // Corresponds with DELETE /v2/global-volumes/{id} (the `DeleteGlobalVolume` operationId).
 func (c *Client) DeleteGlobalVolume(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -636,7 +640,9 @@ type ClientWithResponsesInterface interface {
 	// Permanently deletes a global volume and its stored data. Fails with
 	// `409` while the volume is still mounted: terminate every pod that
 	// mounts it (stopped pods count) and detach it from every serverless
-	// endpoint first. Nothing is detached or terminated on your behalf.
+	// endpoint first. It also fails with `409` while volumes forked from it
+	// exist; delete them first. Nothing is detached, terminated or deleted on
+	// your behalf.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -821,6 +827,12 @@ type CreateGlobalVolumeResult403Headers struct {
 	RateLimitPolicy *externalRef0.RateLimitPolicyHeader
 }
 
+// CreateGlobalVolumeResult409Headers the declared response headers of an HTTP 409 response for CreateGlobalVolume
+type CreateGlobalVolumeResult409Headers struct {
+	RateLimit       *externalRef0.RateLimitHeader
+	RateLimitPolicy *externalRef0.RateLimitPolicyHeader
+}
+
 // CreateGlobalVolumeResult413Headers the declared response headers of an HTTP 413 response for CreateGlobalVolume
 type CreateGlobalVolumeResult413Headers struct {
 	RateLimit       *externalRef0.RateLimitHeader
@@ -857,6 +869,8 @@ type CreateGlobalVolumeResult struct {
 	ApplicationproblemJSON401 *externalRef0.ErrorResponse
 	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
 	ApplicationproblemJSON403 *externalRef0.ErrorResponse
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *externalRef0.GlobalVolumeConflictResponse
 	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
 	ApplicationproblemJSON413 *externalRef0.ErrorResponse
 	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
@@ -871,6 +885,8 @@ type CreateGlobalVolumeResult struct {
 	Headers400 *CreateGlobalVolumeResult400Headers
 	// Headers403 the parsed response headers for an HTTP 403 response
 	Headers403 *CreateGlobalVolumeResult403Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *CreateGlobalVolumeResult409Headers
 	// Headers413 the parsed response headers for an HTTP 413 response
 	Headers413 *CreateGlobalVolumeResult413Headers
 	// Headers422 the parsed response headers for an HTTP 422 response
@@ -899,6 +915,11 @@ func (r CreateGlobalVolumeResult) GetApplicationproblemJSON401() *externalRef0.E
 // GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
 func (r CreateGlobalVolumeResult) GetApplicationproblemJSON403() *externalRef0.ErrorResponse {
 	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r CreateGlobalVolumeResult) GetApplicationproblemJSON409() *externalRef0.GlobalVolumeConflictResponse {
+	return r.ApplicationproblemJSON409
 }
 
 // GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
@@ -997,7 +1018,7 @@ type DeleteGlobalVolumeResult struct {
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *externalRef0.ErrorResponse
 	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
-	ApplicationproblemJSON409 *externalRef0.ErrorResponse
+	ApplicationproblemJSON409 *externalRef0.GlobalVolumeConflictResponse
 	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
 	ApplicationproblemJSON429 *externalRef0.ErrorResponse
 	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
@@ -1032,7 +1053,7 @@ func (r DeleteGlobalVolumeResult) GetApplicationproblemJSON404() *externalRef0.E
 }
 
 // GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
-func (r DeleteGlobalVolumeResult) GetApplicationproblemJSON409() *externalRef0.ErrorResponse {
+func (r DeleteGlobalVolumeResult) GetApplicationproblemJSON409() *externalRef0.GlobalVolumeConflictResponse {
 	return r.ApplicationproblemJSON409
 }
 
@@ -1418,7 +1439,9 @@ func (c *ClientWithResponses) CreateGlobalVolumeWithResponse(ctx context.Context
 // Permanently deletes a global volume and its stored data. Fails with
 // `409` while the volume is still mounted: terminate every pod that
 // mounts it (stopped pods count) and detach it from every serverless
-// endpoint first. Nothing is detached or terminated on your behalf.
+// endpoint first. It also fails with `409` while volumes forked from it
+// exist; delete them first. Nothing is detached, terminated or deleted on
+// your behalf.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -1698,6 +1721,13 @@ func ParseCreateGlobalVolumeResult(rsp *http.Response) (*CreateGlobalVolumeResul
 		}
 		response.ApplicationproblemJSON403 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest externalRef0.GlobalVolumeConflictResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
 		var dest externalRef0.ErrorResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -1780,6 +1810,23 @@ func ParseCreateGlobalVolumeResult(rsp *http.Response) (*CreateGlobalVolumeResul
 			headers.RateLimitPolicy = &value
 		}
 		response.Headers403 = &headers
+	case rsp.StatusCode == 409:
+		var headers CreateGlobalVolumeResult409Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value externalRef0.RateLimitHeader
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value externalRef0.RateLimitPolicyHeader
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		response.Headers409 = &headers
 	case rsp.StatusCode == 413:
 		var headers CreateGlobalVolumeResult413Headers
 		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
@@ -1899,7 +1946,7 @@ func ParseDeleteGlobalVolumeResult(rsp *http.Response) (*DeleteGlobalVolumeResul
 		response.ApplicationproblemJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest externalRef0.ErrorResponse
+		var dest externalRef0.GlobalVolumeConflictResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

@@ -355,7 +355,7 @@ type ClientInterface interface {
 
 	// ListDataCenters List data centers
 	//
-	// Returns available data center locations with region, compliance, supported network volume tiers, and global networking support. Use include=GPU_AVAILABILITY or include=CPU_AVAILABILITY to add per-resource availability arrays to each data center. The regions, networkVolumeTypes, compliance, and globalNetwork query parameters filter the list before it is returned.
+	// Returns available data center locations with region, compliance, supported network volume tiers and their prices, pod disk prices, and global networking support. Use include=GPU_AVAILABILITY or include=CPU_AVAILABILITY to add per-resource availability arrays to each data center. The regions, networkVolumeTypes, compliance, and globalNetwork query parameters filter the list before it is returned.
 	//
 	// Corresponds with GET /v2/catalog/datacenters (the `ListDataCenters` operationId).
 	ListDataCenters(ctx context.Context, params *ListDataCentersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -535,7 +535,7 @@ func (c *Client) GetCpuType(ctx context.Context, id string, params *GetCpuTypePa
 
 // ListDataCenters List data centers
 //
-// Returns available data center locations with region, compliance, supported network volume tiers, and global networking support. Use include=GPU_AVAILABILITY or include=CPU_AVAILABILITY to add per-resource availability arrays to each data center. The regions, networkVolumeTypes, compliance, and globalNetwork query parameters filter the list before it is returned.
+// Returns available data center locations with region, compliance, supported network volume tiers and their prices, pod disk prices, and global networking support. Use include=GPU_AVAILABILITY or include=CPU_AVAILABILITY to add per-resource availability arrays to each data center. The regions, networkVolumeTypes, compliance, and globalNetwork query parameters filter the list before it is returned.
 //
 // Corresponds with GET /v2/catalog/datacenters (the `ListDataCenters` operationId).
 func (c *Client) ListDataCenters(ctx context.Context, params *ListDataCentersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2222,7 +2222,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListDataCentersWithResponse List data centers
 	//
-	// Returns available data center locations with region, compliance, supported network volume tiers, and global networking support. Use include=GPU_AVAILABILITY or include=CPU_AVAILABILITY to add per-resource availability arrays to each data center. The regions, networkVolumeTypes, compliance, and globalNetwork query parameters filter the list before it is returned.
+	// Returns available data center locations with region, compliance, supported network volume tiers and their prices, pod disk prices, and global networking support. Use include=GPU_AVAILABILITY or include=CPU_AVAILABILITY to add per-resource availability arrays to each data center. The regions, networkVolumeTypes, compliance, and globalNetwork query parameters filter the list before it is returned.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -2615,6 +2615,7 @@ func (r GetCpuTypeResult) ContentType() string {
 
 // ListDataCentersResult200Headers the declared response headers of an HTTP 200 response for ListDataCenters
 type ListDataCentersResult200Headers struct {
+	CacheControl    string
 	RateLimit       *externalRef0.RateLimitHeader
 	RateLimitPolicy *externalRef0.RateLimitPolicyHeader
 }
@@ -2717,6 +2718,7 @@ func (r ListDataCentersResult) ContentType() string {
 
 // GetDataCenterResult200Headers the declared response headers of an HTTP 200 response for GetDataCenter
 type GetDataCenterResult200Headers struct {
+	CacheControl    string
 	RateLimit       *externalRef0.RateLimitHeader
 	RateLimitPolicy *externalRef0.RateLimitPolicyHeader
 }
@@ -4315,7 +4317,7 @@ func (c *ClientWithResponses) GetCpuTypeWithResponse(ctx context.Context, id str
 
 // ListDataCentersWithResponse List data centers
 //
-// Returns available data center locations with region, compliance, supported network volume tiers, and global networking support. Use include=GPU_AVAILABILITY or include=CPU_AVAILABILITY to add per-resource availability arrays to each data center. The regions, networkVolumeTypes, compliance, and globalNetwork query parameters filter the list before it is returned.
+// Returns available data center locations with region, compliance, supported network volume tiers and their prices, pod disk prices, and global networking support. Use include=GPU_AVAILABILITY or include=CPU_AVAILABILITY to add per-resource availability arrays to each data center. The regions, networkVolumeTypes, compliance, and globalNetwork query parameters filter the list before it is returned.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -4912,6 +4914,13 @@ func ParseListDataCentersResult(rsp *http.Response) (*ListDataCentersResult, err
 	switch {
 	case rsp.StatusCode == 200:
 		var headers ListDataCentersResult200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = value
+		}
 		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
 			var value externalRef0.RateLimitHeader
 			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -5051,6 +5060,13 @@ func ParseGetDataCenterResult(rsp *http.Response) (*GetDataCenterResult, error) 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers GetDataCenterResult200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = value
+		}
 		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
 			var value externalRef0.RateLimitHeader
 			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

@@ -29,6 +29,23 @@ type ListEndpointsParams struct {
 	Limit *externalRef0.PaginationLimit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// CreateEndpointParams defines parameters for CreateEndpoint.
+type CreateEndpointParams struct {
+	// IdempotencyKey Makes the create safe to retry after a lost response. Repeating the
+	// request with the same key and the same body within 24 hours returns
+	// what the first request created instead of creating another: the same
+	// `201`, with the resource in its current state. The same key with a
+	// different body is a `409`. If what the first request created has been
+	// deleted since, the retry is a `409` too: use a new key. A create that
+	// fails before anything is created does not use the key, so a retry with
+	// it creates again. After 24 hours the key expires and the same request
+	// creates anew. Keys are unique per caller, separately for pods and for
+	// endpoints, and are compared without regard to case: a key that differs
+	// from an earlier one only in case is a `409`. Leading and trailing
+	// whitespace is not part of the key (HTTP strips it from header values).
+	IdempotencyKey *externalRef0.IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListEndpointBuildsParams defines parameters for ListEndpointBuilds.
 type ListEndpointBuildsParams struct {
 	// Cursor Opaque resume cursor — pass the previous response's `pagination.nextCursor` through verbatim; omit for the first page. A cursor is only valid for the operation and parameters that issued it; a malformed or foreign cursor is rejected with 422.
@@ -268,7 +285,7 @@ type ClientInterface interface {
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v2/serverless (the `CreateEndpoint` operationId).
-	CreateEndpointWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CreateEndpointWithBody(ctx context.Context, params *CreateEndpointParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateEndpoint Create a serverless endpoint
 	//
@@ -326,7 +343,7 @@ type ClientInterface interface {
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v2/serverless (the `CreateEndpoint` operationId).
-	CreateEndpoint(ctx context.Context, body CreateEndpointJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CreateEndpoint(ctx context.Context, params *CreateEndpointParams, body CreateEndpointJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteEndpoint Delete a serverless endpoint
 	//
@@ -644,8 +661,8 @@ func (c *Client) ListEndpoints(ctx context.Context, params *ListEndpointsParams,
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /v2/serverless (the `CreateEndpoint` operationId).
-func (c *Client) CreateEndpointWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateEndpointRequestWithBody(c.Server, contentType, body)
+func (c *Client) CreateEndpointWithBody(ctx context.Context, params *CreateEndpointParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateEndpointRequestWithBody(c.Server, params, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -712,8 +729,8 @@ func (c *Client) CreateEndpointWithBody(ctx context.Context, contentType string,
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /v2/serverless (the `CreateEndpoint` operationId).
-func (c *Client) CreateEndpoint(ctx context.Context, body CreateEndpointJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateEndpointRequest(c.Server, body)
+func (c *Client) CreateEndpoint(ctx context.Context, params *CreateEndpointParams, body CreateEndpointJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateEndpointRequest(c.Server, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -1161,18 +1178,18 @@ func NewListEndpointsRequest(server string, params *ListEndpointsParams) (*http.
 }
 
 // NewCreateEndpointRequest calls the generic CreateEndpoint builder with application/json body
-func NewCreateEndpointRequest(server string, body CreateEndpointJSONRequestBody) (*http.Request, error) {
+func NewCreateEndpointRequest(server string, params *CreateEndpointParams, body CreateEndpointJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewCreateEndpointRequestWithBody(server, "application/json", bodyReader)
+	return NewCreateEndpointRequestWithBody(server, params, "application/json", bodyReader)
 }
 
 // NewCreateEndpointRequestWithBody constructs an http.Request for the CreateEndpoint method, with any body, and a specified content type
-func NewCreateEndpointRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+func NewCreateEndpointRequestWithBody(server string, params *CreateEndpointParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -1196,6 +1213,21 @@ func NewCreateEndpointRequestWithBody(server string, contentType string, body io
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
 
 	return req, nil
 }
@@ -2081,7 +2113,7 @@ type ClientWithResponsesInterface interface {
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v2/serverless (the `CreateEndpoint` operationId).
-	CreateEndpointWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateEndpointResult, error)
+	CreateEndpointWithBodyWithResponse(ctx context.Context, params *CreateEndpointParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateEndpointResult, error)
 
 	// CreateEndpointWithResponse Create a serverless endpoint
 	//
@@ -2139,7 +2171,7 @@ type ClientWithResponsesInterface interface {
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v2/serverless (the `CreateEndpoint` operationId).
-	CreateEndpointWithResponse(ctx context.Context, body CreateEndpointJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateEndpointResult, error)
+	CreateEndpointWithResponse(ctx context.Context, params *CreateEndpointParams, body CreateEndpointJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateEndpointResult, error)
 
 	// DeleteEndpointWithResponse Delete a serverless endpoint
 	//
@@ -4269,8 +4301,8 @@ func (c *ClientWithResponses) ListEndpointsWithResponse(ctx context.Context, par
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v2/serverless (the `CreateEndpoint` operationId).
-func (c *ClientWithResponses) CreateEndpointWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateEndpointResult, error) {
-	rsp, err := c.CreateEndpointWithBody(ctx, contentType, body, reqEditors...)
+func (c *ClientWithResponses) CreateEndpointWithBodyWithResponse(ctx context.Context, params *CreateEndpointParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateEndpointResult, error) {
+	rsp, err := c.CreateEndpointWithBody(ctx, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -4333,8 +4365,8 @@ func (c *ClientWithResponses) CreateEndpointWithBodyWithResponse(ctx context.Con
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v2/serverless (the `CreateEndpoint` operationId).
-func (c *ClientWithResponses) CreateEndpointWithResponse(ctx context.Context, body CreateEndpointJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateEndpointResult, error) {
-	rsp, err := c.CreateEndpoint(ctx, body, reqEditors...)
+func (c *ClientWithResponses) CreateEndpointWithResponse(ctx context.Context, params *CreateEndpointParams, body CreateEndpointJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateEndpointResult, error) {
+	rsp, err := c.CreateEndpoint(ctx, params, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}

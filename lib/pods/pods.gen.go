@@ -32,6 +32,23 @@ type ListPodsParams struct {
 	Limit *externalRef0.PaginationLimit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// CreatePodParams defines parameters for CreatePod.
+type CreatePodParams struct {
+	// IdempotencyKey Makes the create safe to retry after a lost response. Repeating the
+	// request with the same key and the same body within 24 hours returns
+	// what the first request created instead of creating another: the same
+	// `201`, with the resource in its current state. The same key with a
+	// different body is a `409`. If what the first request created has been
+	// deleted since, the retry is a `409` too: use a new key. A create that
+	// fails before anything is created does not use the key, so a retry with
+	// it creates again. After 24 hours the key expires and the same request
+	// creates anew. Keys are unique per caller, separately for pods and for
+	// endpoints, and are compared without regard to case: a key that differs
+	// from an earlier one only in case is a `409`. Leading and trailing
+	// whitespace is not part of the key (HTTP strips it from header values).
+	IdempotencyKey *externalRef0.IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // GetPodLogsParams defines parameters for GetPodLogs.
 type GetPodLogsParams struct {
 	// Source Log source to stream. Omit to include both container and system logs.
@@ -178,6 +195,9 @@ type ClientInterface interface {
 	// watch the pod's `status`) to observe readiness rather than assuming
 	// the pod is running when this call returns.
 	//
+	// An `Idempotency-Key` cannot be combined with `queue` (`400`): a create
+	// that ends queued does not use the key, so a retry could queue twice.
+	//
 	// ## Checking what you can deploy
 	//
 	// This endpoint places one specific GPU type. It does not search for
@@ -241,7 +261,7 @@ type ClientInterface interface {
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v2/pods (the `CreatePod` operationId).
-	CreatePodWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CreatePodWithBody(ctx context.Context, params *CreatePodParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreatePod Create a pod
 	//
@@ -257,6 +277,9 @@ type ClientInterface interface {
 	// reaches `RUNNING` once its container is healthy. Poll `getPod` (or
 	// watch the pod's `status`) to observe readiness rather than assuming
 	// the pod is running when this call returns.
+	//
+	// An `Idempotency-Key` cannot be combined with `queue` (`400`): a create
+	// that ends queued does not use the key, so a retry could queue twice.
 	//
 	// ## Checking what you can deploy
 	//
@@ -321,7 +344,7 @@ type ClientInterface interface {
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v2/pods (the `CreatePod` operationId).
-	CreatePod(ctx context.Context, body CreatePodJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CreatePod(ctx context.Context, params *CreatePodParams, body CreatePodJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeletePod Terminate a pod
 	//
@@ -464,11 +487,18 @@ type ClientInterface interface {
 	// pipes, redirects or globbing pass `["sh", "-c", "..."]`.
 	//
 	// A command that exits non-zero is a result, not an error: the call
-	// answers `200` with `exitCode` set. A command still running after
-	// `timeoutSeconds` (1-25, default 20) answers `200` with
-	// `timedOut: true` and a null `exitCode`. `timedOut` means the call
-	// stopped waiting, not that the command was stopped: it may keep
-	// running in the container.
+	// answers `200` with `exitCode` set. A command still running at
+	// `timeoutSeconds` (1-25, default 20) is stopped, and the call answers
+	// `200` with `timedOut: true` and the output read so far; `exitCode` is
+	// null unless the command had already exited. Only the command's own
+	// process is stopped: processes it started keep running, and on a pod
+	// whose runtime isolates it from the host, such as gVisor or Kata
+	// Containers, so does the command. The host can also fail to stop it,
+	// and the call does not say so. Never count on a command outliving its
+	// call, and before repeating one that is not safe to run twice, check
+	// that it is no longer running. Start long work detached, with `nohup`
+	// or `tmux` and its output sent to a file, and read the file in a later
+	// call.
 	//
 	// `stdout` and `stderr` are each capped at 1 MiB. Output past the cap is
 	// cut and `truncated` is `true`.
@@ -496,11 +526,18 @@ type ClientInterface interface {
 	// pipes, redirects or globbing pass `["sh", "-c", "..."]`.
 	//
 	// A command that exits non-zero is a result, not an error: the call
-	// answers `200` with `exitCode` set. A command still running after
-	// `timeoutSeconds` (1-25, default 20) answers `200` with
-	// `timedOut: true` and a null `exitCode`. `timedOut` means the call
-	// stopped waiting, not that the command was stopped: it may keep
-	// running in the container.
+	// answers `200` with `exitCode` set. A command still running at
+	// `timeoutSeconds` (1-25, default 20) is stopped, and the call answers
+	// `200` with `timedOut: true` and the output read so far; `exitCode` is
+	// null unless the command had already exited. Only the command's own
+	// process is stopped: processes it started keep running, and on a pod
+	// whose runtime isolates it from the host, such as gVisor or Kata
+	// Containers, so does the command. The host can also fail to stop it,
+	// and the call does not say so. Never count on a command outliving its
+	// call, and before repeating one that is not safe to run twice, check
+	// that it is no longer running. Start long work detached, with `nohup`
+	// or `tmux` and its output sent to a file, and read the file in a later
+	// call.
 	//
 	// `stdout` and `stderr` are each capped at 1 MiB. Output past the cap is
 	// cut and `truncated` is `true`.
@@ -600,6 +637,9 @@ func (c *Client) ListPods(ctx context.Context, params *ListPodsParams, reqEditor
 // watch the pod's `status`) to observe readiness rather than assuming
 // the pod is running when this call returns.
 //
+// An `Idempotency-Key` cannot be combined with `queue` (`400`): a create
+// that ends queued does not use the key, so a retry could queue twice.
+//
 // ## Checking what you can deploy
 //
 // This endpoint places one specific GPU type. It does not search for
@@ -663,8 +703,8 @@ func (c *Client) ListPods(ctx context.Context, params *ListPodsParams, reqEditor
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /v2/pods (the `CreatePod` operationId).
-func (c *Client) CreatePodWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreatePodRequestWithBody(c.Server, contentType, body)
+func (c *Client) CreatePodWithBody(ctx context.Context, params *CreatePodParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreatePodRequestWithBody(c.Server, params, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -689,6 +729,9 @@ func (c *Client) CreatePodWithBody(ctx context.Context, contentType string, body
 // reaches `RUNNING` once its container is healthy. Poll `getPod` (or
 // watch the pod's `status`) to observe readiness rather than assuming
 // the pod is running when this call returns.
+//
+// An `Idempotency-Key` cannot be combined with `queue` (`400`): a create
+// that ends queued does not use the key, so a retry could queue twice.
 //
 // ## Checking what you can deploy
 //
@@ -753,8 +796,8 @@ func (c *Client) CreatePodWithBody(ctx context.Context, contentType string, body
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /v2/pods (the `CreatePod` operationId).
-func (c *Client) CreatePod(ctx context.Context, body CreatePodJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreatePodRequest(c.Server, body)
+func (c *Client) CreatePod(ctx context.Context, params *CreatePodParams, body CreatePodJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreatePodRequest(c.Server, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -966,11 +1009,18 @@ func (c *Client) PodAction(ctx context.Context, id string, body PodActionJSONReq
 // pipes, redirects or globbing pass `["sh", "-c", "..."]`.
 //
 // A command that exits non-zero is a result, not an error: the call
-// answers `200` with `exitCode` set. A command still running after
-// `timeoutSeconds` (1-25, default 20) answers `200` with
-// `timedOut: true` and a null `exitCode`. `timedOut` means the call
-// stopped waiting, not that the command was stopped: it may keep
-// running in the container.
+// answers `200` with `exitCode` set. A command still running at
+// `timeoutSeconds` (1-25, default 20) is stopped, and the call answers
+// `200` with `timedOut: true` and the output read so far; `exitCode` is
+// null unless the command had already exited. Only the command's own
+// process is stopped: processes it started keep running, and on a pod
+// whose runtime isolates it from the host, such as gVisor or Kata
+// Containers, so does the command. The host can also fail to stop it,
+// and the call does not say so. Never count on a command outliving its
+// call, and before repeating one that is not safe to run twice, check
+// that it is no longer running. Start long work detached, with `nohup`
+// or `tmux` and its output sent to a file, and read the file in a later
+// call.
 //
 // `stdout` and `stderr` are each capped at 1 MiB. Output past the cap is
 // cut and `truncated` is `true`.
@@ -1008,11 +1058,18 @@ func (c *Client) ExecPodWithBody(ctx context.Context, id string, contentType str
 // pipes, redirects or globbing pass `["sh", "-c", "..."]`.
 //
 // A command that exits non-zero is a result, not an error: the call
-// answers `200` with `exitCode` set. A command still running after
-// `timeoutSeconds` (1-25, default 20) answers `200` with
-// `timedOut: true` and a null `exitCode`. `timedOut` means the call
-// stopped waiting, not that the command was stopped: it may keep
-// running in the container.
+// answers `200` with `exitCode` set. A command still running at
+// `timeoutSeconds` (1-25, default 20) is stopped, and the call answers
+// `200` with `timedOut: true` and the output read so far; `exitCode` is
+// null unless the command had already exited. Only the command's own
+// process is stopped: processes it started keep running, and on a pod
+// whose runtime isolates it from the host, such as gVisor or Kata
+// Containers, so does the command. The host can also fail to stop it,
+// and the call does not say so. Never count on a command outliving its
+// call, and before repeating one that is not safe to run twice, check
+// that it is no longer running. Start long work detached, with `nohup`
+// or `tmux` and its output sent to a file, and read the file in a later
+// call.
 //
 // `stdout` and `stderr` are each capped at 1 MiB. Output past the cap is
 // cut and `truncated` is `true`.
@@ -1211,18 +1268,18 @@ func NewListPodsRequest(server string, params *ListPodsParams) (*http.Request, e
 }
 
 // NewCreatePodRequest calls the generic CreatePod builder with application/json body
-func NewCreatePodRequest(server string, body CreatePodJSONRequestBody) (*http.Request, error) {
+func NewCreatePodRequest(server string, params *CreatePodParams, body CreatePodJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewCreatePodRequestWithBody(server, "application/json", bodyReader)
+	return NewCreatePodRequestWithBody(server, params, "application/json", bodyReader)
 }
 
 // NewCreatePodRequestWithBody constructs an http.Request for the CreatePod method, with any body, and a specified content type
-func NewCreatePodRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+func NewCreatePodRequestWithBody(server string, params *CreatePodParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -1246,6 +1303,21 @@ func NewCreatePodRequestWithBody(server string, contentType string, body io.Read
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
 
 	return req, nil
 }
@@ -1768,6 +1840,9 @@ type ClientWithResponsesInterface interface {
 	// watch the pod's `status`) to observe readiness rather than assuming
 	// the pod is running when this call returns.
 	//
+	// An `Idempotency-Key` cannot be combined with `queue` (`400`): a create
+	// that ends queued does not use the key, so a retry could queue twice.
+	//
 	// ## Checking what you can deploy
 	//
 	// This endpoint places one specific GPU type. It does not search for
@@ -1831,7 +1906,7 @@ type ClientWithResponsesInterface interface {
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v2/pods (the `CreatePod` operationId).
-	CreatePodWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreatePodResult, error)
+	CreatePodWithBodyWithResponse(ctx context.Context, params *CreatePodParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreatePodResult, error)
 
 	// CreatePodWithResponse Create a pod
 	//
@@ -1847,6 +1922,9 @@ type ClientWithResponsesInterface interface {
 	// reaches `RUNNING` once its container is healthy. Poll `getPod` (or
 	// watch the pod's `status`) to observe readiness rather than assuming
 	// the pod is running when this call returns.
+	//
+	// An `Idempotency-Key` cannot be combined with `queue` (`400`): a create
+	// that ends queued does not use the key, so a retry could queue twice.
 	//
 	// ## Checking what you can deploy
 	//
@@ -1911,7 +1989,7 @@ type ClientWithResponsesInterface interface {
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v2/pods (the `CreatePod` operationId).
-	CreatePodWithResponse(ctx context.Context, body CreatePodJSONRequestBody, reqEditors ...RequestEditorFn) (*CreatePodResult, error)
+	CreatePodWithResponse(ctx context.Context, params *CreatePodParams, body CreatePodJSONRequestBody, reqEditors ...RequestEditorFn) (*CreatePodResult, error)
 
 	// DeletePodWithResponse Terminate a pod
 	//
@@ -2058,11 +2136,18 @@ type ClientWithResponsesInterface interface {
 	// pipes, redirects or globbing pass `["sh", "-c", "..."]`.
 	//
 	// A command that exits non-zero is a result, not an error: the call
-	// answers `200` with `exitCode` set. A command still running after
-	// `timeoutSeconds` (1-25, default 20) answers `200` with
-	// `timedOut: true` and a null `exitCode`. `timedOut` means the call
-	// stopped waiting, not that the command was stopped: it may keep
-	// running in the container.
+	// answers `200` with `exitCode` set. A command still running at
+	// `timeoutSeconds` (1-25, default 20) is stopped, and the call answers
+	// `200` with `timedOut: true` and the output read so far; `exitCode` is
+	// null unless the command had already exited. Only the command's own
+	// process is stopped: processes it started keep running, and on a pod
+	// whose runtime isolates it from the host, such as gVisor or Kata
+	// Containers, so does the command. The host can also fail to stop it,
+	// and the call does not say so. Never count on a command outliving its
+	// call, and before repeating one that is not safe to run twice, check
+	// that it is no longer running. Start long work detached, with `nohup`
+	// or `tmux` and its output sent to a file, and read the file in a later
+	// call.
 	//
 	// `stdout` and `stderr` are each capped at 1 MiB. Output past the cap is
 	// cut and `truncated` is `true`.
@@ -2090,11 +2175,18 @@ type ClientWithResponsesInterface interface {
 	// pipes, redirects or globbing pass `["sh", "-c", "..."]`.
 	//
 	// A command that exits non-zero is a result, not an error: the call
-	// answers `200` with `exitCode` set. A command still running after
-	// `timeoutSeconds` (1-25, default 20) answers `200` with
-	// `timedOut: true` and a null `exitCode`. `timedOut` means the call
-	// stopped waiting, not that the command was stopped: it may keep
-	// running in the container.
+	// answers `200` with `exitCode` set. A command still running at
+	// `timeoutSeconds` (1-25, default 20) is stopped, and the call answers
+	// `200` with `timedOut: true` and the output read so far; `exitCode` is
+	// null unless the command had already exited. Only the command's own
+	// process is stopped: processes it started keep running, and on a pod
+	// whose runtime isolates it from the host, such as gVisor or Kata
+	// Containers, so does the command. The host can also fail to stop it,
+	// and the call does not say so. Never count on a command outliving its
+	// call, and before repeating one that is not safe to run twice, check
+	// that it is no longer running. Start long work detached, with `nohup`
+	// or `tmux` and its output sent to a file, and read the file in a later
+	// call.
 	//
 	// `stdout` and `stderr` are each capped at 1 MiB. Output past the cap is
 	// cut and `truncated` is `true`.
@@ -3801,6 +3893,9 @@ func (c *ClientWithResponses) ListPodsWithResponse(ctx context.Context, params *
 // watch the pod's `status`) to observe readiness rather than assuming
 // the pod is running when this call returns.
 //
+// An `Idempotency-Key` cannot be combined with `queue` (`400`): a create
+// that ends queued does not use the key, so a retry could queue twice.
+//
 // ## Checking what you can deploy
 //
 // This endpoint places one specific GPU type. It does not search for
@@ -3864,8 +3959,8 @@ func (c *ClientWithResponses) ListPodsWithResponse(ctx context.Context, params *
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v2/pods (the `CreatePod` operationId).
-func (c *ClientWithResponses) CreatePodWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreatePodResult, error) {
-	rsp, err := c.CreatePodWithBody(ctx, contentType, body, reqEditors...)
+func (c *ClientWithResponses) CreatePodWithBodyWithResponse(ctx context.Context, params *CreatePodParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreatePodResult, error) {
+	rsp, err := c.CreatePodWithBody(ctx, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -3886,6 +3981,9 @@ func (c *ClientWithResponses) CreatePodWithBodyWithResponse(ctx context.Context,
 // reaches `RUNNING` once its container is healthy. Poll `getPod` (or
 // watch the pod's `status`) to observe readiness rather than assuming
 // the pod is running when this call returns.
+//
+// An `Idempotency-Key` cannot be combined with `queue` (`400`): a create
+// that ends queued does not use the key, so a retry could queue twice.
 //
 // ## Checking what you can deploy
 //
@@ -3950,8 +4048,8 @@ func (c *ClientWithResponses) CreatePodWithBodyWithResponse(ctx context.Context,
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v2/pods (the `CreatePod` operationId).
-func (c *ClientWithResponses) CreatePodWithResponse(ctx context.Context, body CreatePodJSONRequestBody, reqEditors ...RequestEditorFn) (*CreatePodResult, error) {
-	rsp, err := c.CreatePod(ctx, body, reqEditors...)
+func (c *ClientWithResponses) CreatePodWithResponse(ctx context.Context, params *CreatePodParams, body CreatePodJSONRequestBody, reqEditors ...RequestEditorFn) (*CreatePodResult, error) {
+	rsp, err := c.CreatePod(ctx, params, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -4139,11 +4237,18 @@ func (c *ClientWithResponses) PodActionWithResponse(ctx context.Context, id stri
 // pipes, redirects or globbing pass `["sh", "-c", "..."]`.
 //
 // A command that exits non-zero is a result, not an error: the call
-// answers `200` with `exitCode` set. A command still running after
-// `timeoutSeconds` (1-25, default 20) answers `200` with
-// `timedOut: true` and a null `exitCode`. `timedOut` means the call
-// stopped waiting, not that the command was stopped: it may keep
-// running in the container.
+// answers `200` with `exitCode` set. A command still running at
+// `timeoutSeconds` (1-25, default 20) is stopped, and the call answers
+// `200` with `timedOut: true` and the output read so far; `exitCode` is
+// null unless the command had already exited. Only the command's own
+// process is stopped: processes it started keep running, and on a pod
+// whose runtime isolates it from the host, such as gVisor or Kata
+// Containers, so does the command. The host can also fail to stop it,
+// and the call does not say so. Never count on a command outliving its
+// call, and before repeating one that is not safe to run twice, check
+// that it is no longer running. Start long work detached, with `nohup`
+// or `tmux` and its output sent to a file, and read the file in a later
+// call.
 //
 // `stdout` and `stderr` are each capped at 1 MiB. Output past the cap is
 // cut and `truncated` is `true`.
@@ -4177,11 +4282,18 @@ func (c *ClientWithResponses) ExecPodWithBodyWithResponse(ctx context.Context, i
 // pipes, redirects or globbing pass `["sh", "-c", "..."]`.
 //
 // A command that exits non-zero is a result, not an error: the call
-// answers `200` with `exitCode` set. A command still running after
-// `timeoutSeconds` (1-25, default 20) answers `200` with
-// `timedOut: true` and a null `exitCode`. `timedOut` means the call
-// stopped waiting, not that the command was stopped: it may keep
-// running in the container.
+// answers `200` with `exitCode` set. A command still running at
+// `timeoutSeconds` (1-25, default 20) is stopped, and the call answers
+// `200` with `timedOut: true` and the output read so far; `exitCode` is
+// null unless the command had already exited. Only the command's own
+// process is stopped: processes it started keep running, and on a pod
+// whose runtime isolates it from the host, such as gVisor or Kata
+// Containers, so does the command. The host can also fail to stop it,
+// and the call does not say so. Never count on a command outliving its
+// call, and before repeating one that is not safe to run twice, check
+// that it is no longer running. Start long work detached, with `nohup`
+// or `tmux` and its output sent to a file, and read the file in a later
+// call.
 //
 // `stdout` and `stderr` are each capped at 1 MiB. Output past the cap is
 // cut and `truncated` is `true`.

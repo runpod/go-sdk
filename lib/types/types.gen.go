@@ -760,6 +760,27 @@ func (e PodClusterRole) Valid() bool {
 	}
 }
 
+// Defines values for PodRestartPolicy.
+const (
+	ALWAYS    PodRestartPolicy = "ALWAYS"
+	NEVER     PodRestartPolicy = "NEVER"
+	ONFAILURE PodRestartPolicy = "ON_FAILURE"
+)
+
+// Valid indicates whether the value is a known member of the PodRestartPolicy enum.
+func (e PodRestartPolicy) Valid() bool {
+	switch e {
+	case ALWAYS:
+		return true
+	case NEVER:
+		return true
+	case ONFAILURE:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PodStatus.
 const (
 	PodStatusError        PodStatus = "ERROR"
@@ -955,6 +976,81 @@ func (e ResourceType) Valid() bool {
 	case ResourceTypePod:
 		return true
 	case ResourceTypeServerlessEndpoint:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for S3AccessKeyAuthenticationType.
+const (
+	S3AccessKeyAuthenticationTypeACCESSKEY S3AccessKeyAuthenticationType = "ACCESS_KEY"
+)
+
+// Valid indicates whether the value is a known member of the S3AccessKeyAuthenticationType enum.
+func (e S3AccessKeyAuthenticationType) Valid() bool {
+	switch e {
+	case S3AccessKeyAuthenticationTypeACCESSKEY:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for S3AccessKeyAuthenticationInputType.
+const (
+	S3AccessKeyAuthenticationInputTypeACCESSKEY S3AccessKeyAuthenticationInputType = "ACCESS_KEY"
+)
+
+// Valid indicates whether the value is a known member of the S3AccessKeyAuthenticationInputType enum.
+func (e S3AccessKeyAuthenticationInputType) Valid() bool {
+	switch e {
+	case S3AccessKeyAuthenticationInputTypeACCESSKEY:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for S3AuthenticationUpdateProtocol.
+const (
+	S3AuthenticationUpdateProtocolS3 S3AuthenticationUpdateProtocol = "S3"
+)
+
+// Valid indicates whether the value is a known member of the S3AuthenticationUpdateProtocol enum.
+func (e S3AuthenticationUpdateProtocol) Valid() bool {
+	switch e {
+	case S3AuthenticationUpdateProtocolS3:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for S3ConnectionProtocol.
+const (
+	S3ConnectionProtocolS3 S3ConnectionProtocol = "S3"
+)
+
+// Valid indicates whether the value is a known member of the S3ConnectionProtocol enum.
+func (e S3ConnectionProtocol) Valid() bool {
+	switch e {
+	case S3ConnectionProtocolS3:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for S3ConnectionInputProtocol.
+const (
+	S3ConnectionInputProtocolS3 S3ConnectionInputProtocol = "S3"
+)
+
+// Valid indicates whether the value is a known member of the S3ConnectionInputProtocol enum.
+func (e S3ConnectionInputProtocol) Valid() bool {
+	switch e {
+	case S3ConnectionInputProtocolS3:
 		return true
 	default:
 		return false
@@ -1167,7 +1263,10 @@ type BaseContainerConfig struct {
 	// Examples: ["--model","meta-llama/Llama-3-8B","--max-model-len","8192"]
 	Cmd *[]string `json:"cmd,omitempty"`
 
-	// Disk Container disk in GB (ephemeral, wiped on restart)
+	// Disk Container disk in GB (ephemeral, wiped on restart). On CPU, bounded
+	// by the selected vCPU count times `maxContainerDiskGbPerVcpu` from
+	// `GET /v2/catalog/cpus`; a larger value is a 400.
+	//
 	//
 	// Examples: 50
 	Disk *int `json:"disk,omitempty"`
@@ -1461,9 +1560,9 @@ type Build struct {
 	// Examples: 2026-06-01T12:00:00Z
 	CommitDate *time.Time `json:"commitDate,omitempty"`
 
-	// CommitHash Short hash of the commit that triggered the build.
+	// CommitHash Full SHA of the commit that triggered the build.
 	//
-	// Examples: abc1234
+	// Examples: 9f2c1ab4e7d03b5a6c8e1f20d4a9b7c3e5f60812
 	CommitHash *string `json:"commitHash,omitempty"`
 
 	// CommitMessage Examples: bump model
@@ -1959,7 +2058,10 @@ type CatalogTemplate struct {
 	// Examples: 2.7.1
 	CurrentVersion *string `json:"currentVersion"`
 
-	// Disk Container disk in GB (ephemeral, wiped on restart)
+	// Disk Container disk in GB (ephemeral, wiped on restart). On CPU, bounded
+	// by the selected vCPU count times `maxContainerDiskGbPerVcpu` from
+	// `GET /v2/catalog/cpus`; a larger value is a 400.
+	//
 	//
 	// Examples: 50
 	Disk int `json:"disk"`
@@ -2108,7 +2210,10 @@ type CatalogTemplateDetail struct {
 	// Examples: 2.7.1
 	CurrentVersion *string `json:"currentVersion"`
 
-	// Disk Container disk in GB (ephemeral, wiped on restart)
+	// Disk Container disk in GB (ephemeral, wiped on restart). On CPU, bounded
+	// by the selected vCPU count times `maxContainerDiskGbPerVcpu` from
+	// `GET /v2/catalog/cpus`; a larger value is a 400.
+	//
 	//
 	// Examples: 50
 	Disk int `json:"disk"`
@@ -2616,7 +2721,10 @@ type ContainerConfig struct {
 	// Examples: ["--model","meta-llama/Llama-3-8B","--max-model-len","8192"]
 	Cmd *[]string `json:"cmd,omitempty"`
 
-	// Disk Container disk in GB (ephemeral, wiped on restart)
+	// Disk Container disk in GB (ephemeral, wiped on restart). On CPU, bounded
+	// by the selected vCPU count times `maxContainerDiskGbPerVcpu` from
+	// `GET /v2/catalog/cpus`; a larger value is a 400.
+	//
 	//
 	// Examples: 50
 	Disk *int `json:"disk,omitempty"`
@@ -2719,6 +2827,20 @@ type CpuType struct {
 	// Examples: cpu5c
 	Id string `json:"id"`
 
+	// MaxContainerDiskGbPerVcpu Largest container disk in GB allowed per vCPU. Multiply by the
+	// chosen vCPU count (within `vcpu.min`..`vcpu.max`) to get the
+	// biggest container disk this flavor accepts, and raise the vCPU
+	// count to raise that ceiling. An endpoint listing several CPU
+	// configurations is held to the smallest of those products.
+	// Applies to every CPU workload —
+	// pods and serverless endpoints alike — on create and on update.
+	// Attaching a network volume does not lift it; network volume
+	// capacity is separate from container disk.
+	//
+	//
+	// Examples: 15
+	MaxContainerDiskGbPerVcpu int `json:"maxContainerDiskGbPerVcpu"`
+
 	// Name Human-readable flavor name
 	//
 	// Examples: Compute-Optimized
@@ -2799,7 +2921,10 @@ type CreateClusterRequest struct {
 	// within a single data center.
 	DataCenterIds *[]string `json:"dataCenterIds,omitempty"`
 
-	// Disk Container disk in GB (ephemeral, wiped on restart)
+	// Disk Container disk in GB (ephemeral, wiped on restart). On CPU, bounded
+	// by the selected vCPU count times `maxContainerDiskGbPerVcpu` from
+	// `GET /v2/catalog/cpus`; a larger value is a 400.
+	//
 	//
 	// Examples: 50
 	Disk *int `json:"disk,omitempty"`
@@ -3016,7 +3141,10 @@ type CreateEndpointRequest struct {
 	// DataCenterIds Preferred data centers for placement. Omit or pass an empty array to let the scheduler choose.
 	DataCenterIds *[]string `json:"dataCenterIds,omitempty"`
 
-	// Disk Container disk in GB (ephemeral, wiped on restart)
+	// Disk Container disk in GB (ephemeral, wiped on restart). On CPU, bounded
+	// by the selected vCPU count times `maxContainerDiskGbPerVcpu` from
+	// `GET /v2/catalog/cpus`; a larger value is a 400.
+	//
 	//
 	// Examples: 50
 	Disk *int `json:"disk,omitempty"`
@@ -3125,6 +3253,18 @@ type CreateEndpointRequest struct {
 		Max         *int                   `json:"max,omitempty"`
 		Min         *int                   `json:"min,omitempty"`
 	} `json:"workers,omitempty"`
+}
+
+// CreateExternalVolumeRequest defines model for CreateExternalVolumeRequest.
+type CreateExternalVolumeRequest struct {
+	// Connection Where the volume's storage is and how to reach it — a discriminated union on `protocol`.
+	Connection ExternalVolumeConnectionInput `json:"connection"`
+
+	// Name Human-readable name, 1–191 characters with at least one non-whitespace character. Leading and trailing whitespace is trimmed.
+	//
+	//
+	// Examples: training-data
+	Name string `json:"name"`
 }
 
 // CreateGlobalVolumeRequest defines model for CreateGlobalVolumeRequest.
@@ -3275,7 +3415,10 @@ type CreatePodRequest struct {
 	// Examples: ["US-TX-3"]
 	DataCenterIds *[]string `json:"dataCenterIds,omitempty"`
 
-	// Disk Container disk in GB (ephemeral, wiped on restart)
+	// Disk Container disk in GB (ephemeral, wiped on restart). On CPU, bounded
+	// by the selected vCPU count times `maxContainerDiskGbPerVcpu` from
+	// `GET /v2/catalog/cpus`; a larger value is a 400.
+	//
 	//
 	// Examples: 50
 	Disk *int `json:"disk,omitempty"`
@@ -3350,7 +3493,8 @@ type CreatePodRequest struct {
 	//
 	//
 	// Examples: null
-	Registry *string `json:"registry,omitempty"`
+	Registry *string           `json:"registry,omitempty"`
+	Restarts *PodRestartsInput `json:"restarts,omitempty"`
 
 	// StartJupyter Create-time flag telling the provisioner to start JupyterLab:
 	// injects a generated `JUPYTER_PASSWORD` environment variable,
@@ -3381,6 +3525,11 @@ type CreatePodRequest struct {
 	//
 	// Examples: true
 	StartSsh *bool `json:"startSsh,omitempty"`
+
+	// StopAt RFC 3339 timestamp with a timezone offset, in the future. The pod will be automatically stopped at this time if set.
+	//
+	// Examples: 2026-11-16T21:00:00Z
+	StopAt *time.Time `json:"stopAt,omitempty"`
 
 	// TemplateId ID of a pod template to base this pod on. The template is
 	// resolved at create time into the same container settings you
@@ -3480,7 +3629,10 @@ type CreateTemplateRequest struct {
 	// Examples: ["--model","meta-llama/Llama-3-8B","--max-model-len","8192"]
 	Cmd *[]string `json:"cmd,omitempty"`
 
-	// Disk Container disk in GB (ephemeral, wiped on restart)
+	// Disk Container disk in GB (ephemeral, wiped on restart). On CPU, bounded
+	// by the selected vCPU count times `maxContainerDiskGbPerVcpu` from
+	// `GET /v2/catalog/cpus`; a larger value is a 400.
+	//
 	//
 	// Examples: 50
 	Disk *int `json:"disk,omitempty"`
@@ -3632,8 +3784,22 @@ type DataCenter struct {
 	// Name Examples: US Texas 3
 	Name string `json:"name"`
 
+	// NetworkVolumePrice Price of a new network volume in this data center, in USD per GB per
+	// month, for each type in `networkVolumeTypes`; a type the data center
+	// does not offer has no price. It is the rate the caller's account is
+	// billed for a volume created now, account-specific rates included. An
+	// account billed under a postpaid contract may be charged that
+	// contract's rates instead.
+	NetworkVolumePrice NetworkVolumePrice `json:"networkVolumePrice"`
+
 	// NetworkVolumeTypes Network volume tiers this DC supports. Empty = none.
 	NetworkVolumeTypes []VolumeType `json:"networkVolumeTypes"`
+
+	// PodDiskPrice Pod disk prices in USD per GB per month, charged on top of the GPU or
+	// CPU price and the same in every data center. Container disk is the
+	// pod's `disk`; volume disk is its `mounts.persistent`. A pod on a
+	// reserved private pool is not charged for disk.
+	PodDiskPrice PodDiskPrice `json:"podDiskPrice"`
 
 	// Region Continental region containing the data center.
 	//
@@ -3746,7 +3912,10 @@ type Endpoint struct {
 	// DataCenterIds Examples: ["US-TX-3"]
 	DataCenterIds []string `json:"dataCenterIds"`
 
-	// Disk Container disk in GB (ephemeral, wiped on restart)
+	// Disk Container disk in GB (ephemeral, wiped on restart). On CPU, bounded
+	// by the selected vCPU count times `maxContainerDiskGbPerVcpu` from
+	// `GET /v2/catalog/cpus`; a larger value is a 400.
+	//
 	//
 	// Examples: 50
 	Disk *int `json:"disk,omitempty"`
@@ -4046,8 +4215,9 @@ type EndpointMount struct {
 
 // EndpointMounts Volumes mounted on every worker of the endpoint.
 type EndpointMounts struct {
-	Global  []EndpointMount `json:"global"`
-	Network []EndpointMount `json:"network"`
+	External []EndpointMount `json:"external"`
+	Global   []EndpointMount `json:"global"`
+	Network  []EndpointMount `json:"network"`
 }
 
 // EndpointMountsInput Volumes to mount on the endpoint's workers. A `network` or `global`
@@ -4059,7 +4229,11 @@ type EndpointMounts struct {
 // may accompany the deprecated `networkVolumes` field only if the two agree
 // exactly.
 type EndpointMountsInput struct {
-	Global *[]EndpointMount `json:"global,omitempty"`
+	// External At most one external volume. Same rules as `global`: present
+	// replaces, `[]` detaches, omitted leaves it, and it cannot be on the
+	// endpoint together with a network or global volume.
+	External *[]EndpointMount `json:"external,omitempty"`
+	Global   *[]EndpointMount `json:"global,omitempty"`
 
 	// Network Network volumes, at most one per data center.
 	Network *[]EndpointMount `json:"network,omitempty"`
@@ -4220,6 +4394,74 @@ type ErrorResponse struct {
 	Title string `json:"title"`
 }
 
+// ExternalMount Reference to an ExternalVolume. On a pod, the volume can be mounted,
+// moved, or unmounted after creation (see `UpdatePodMounts`).
+type ExternalMount struct {
+	// Path Mount path inside the container. Optional; a default is chosen for you when omitted.
+	//
+	// Examples: /data
+	Path *string `json:"path,omitempty"`
+
+	// VolumeId ID of an existing ExternalVolume.
+	//
+	// Examples: ext_abc
+	VolumeId string `json:"volumeId"`
+}
+
+// ExternalMountPatch Mounts, moves, or unmounts the pod's external volume.
+type ExternalMountPatch struct {
+	// Path Mount path inside the container. Optional; when mounting, a default is chosen for you if omitted.
+	//
+	// Examples: /data
+	Path *string `json:"path,omitempty"`
+
+	// Remove Unmount the volume. Cannot be combined with `path`.
+	Remove *bool `json:"remove,omitempty"`
+
+	// VolumeId ID of an existing ExternalVolume.
+	//
+	// Examples: ext_abc
+	VolumeId string `json:"volumeId"`
+}
+
+// ExternalVolume defines model for ExternalVolume.
+type ExternalVolume struct {
+	// Connection Where the volume's storage is and how Runpod reaches it — a discriminated union
+	// on `protocol`. Clients should ignore volumes whose `protocol` they do
+	// not recognize.
+	Connection ExternalVolumeConnection `json:"connection"`
+
+	// CreatedAt When the volume was registered
+	CreatedAt time.Time `json:"createdAt"`
+
+	// CreatedByUserId ID of the user who registered the volume, if known
+	//
+	// Examples: user_123
+	CreatedByUserId *string `json:"createdByUserId"`
+
+	// Id Unique external volume identifier
+	//
+	// Examples: ext_abc
+	Id string `json:"id"`
+
+	// Name Human-readable name
+	//
+	// Examples: training-data
+	Name string `json:"name"`
+}
+
+// ExternalVolumeConnection Where the volume's storage is and how Runpod reaches it — a discriminated union
+// on `protocol`. Clients should ignore volumes whose `protocol` they do
+// not recognize.
+type ExternalVolumeConnection struct {
+	union json.RawMessage
+}
+
+// ExternalVolumeConnectionInput Where the volume's storage is and how to reach it — a discriminated union on `protocol`.
+type ExternalVolumeConnectionInput struct {
+	union json.RawMessage
+}
+
 // FlashBoot FlashBoot cold-start acceleration mode.
 // - `OFF`                — disabled
 // - `FLASHBOOT`          — enabled
@@ -4277,6 +4519,9 @@ type GlobalVolume struct {
 	// Examples: training-data
 	Name string `json:"name"`
 }
+
+// GlobalVolumeConflictResponse Problem body for a `409` from a global volume route.
+type GlobalVolumeConflictResponse = ErrorResponse
 
 // GpuCloudFilter GPU availability cloud filter.
 type GpuCloudFilter string
@@ -4609,6 +4854,14 @@ type ListEndpointsResponse struct {
 	Pagination Pagination `json:"pagination"`
 }
 
+// ListExternalVolumesResponse defines model for ListExternalVolumesResponse.
+type ListExternalVolumesResponse struct {
+	ExternalVolumes []ExternalVolume `json:"externalVolumes"`
+
+	// Pagination Cursor-pagination metadata. A list response carries it only where the operation takes the `cursor` and `limit` query parameters; every other list endpoint returns its bare list. Where it is present, follow `nextCursor` while `hasNextPage` is true to walk the full result set.
+	Pagination Pagination `json:"pagination"`
+}
+
 // ListGlobalVolumesResponse defines model for ListGlobalVolumesResponse.
 type ListGlobalVolumesResponse struct {
 	GlobalVolumes []GlobalVolume `json:"globalVolumes"`
@@ -4755,6 +5008,13 @@ type LogSource string
 // overlap; a request that breaks one of these is rejected. To change a
 // pod's mounts after creation, see `UpdatePodMounts`.
 type Mounts struct {
+	// External At most one external volume, with no data center constraint. A
+	// pod mounts at most one global or external volume, so `external`
+	// cannot be combined with `global`; it is combinable with
+	// `network` but not with `persistent` (both rejected with 400).
+	// Same PATCH rules as `global`.
+	External *[]ExternalMount `json:"external,omitempty"`
+
 	// Global At most one global volume, with no data center constraint.
 	// Combinable with `network` but not with `persistent` (rejected
 	// with 400): a persistent disk is dropped whenever a volume is
@@ -4887,6 +5147,12 @@ type NetworkVolumeBillingQuery struct {
 
 // NetworkVolumeBillingRecord A single time-bucketed network volume billing record, split into standard and high-performance storage. Returned by GET /v2/billing/network-volumes.
 type NetworkVolumeBillingRecord struct {
+	// DiskSpaceBilledGb Largest volume size billed in the bucket, in GB. A size, not usage: it does not grow with the length of the bucket.
+	//
+	//
+	// Examples: 100
+	DiskSpaceBilledGb int `json:"diskSpaceBilledGb"`
+
 	// EndTime End of the range, exclusive (RFC 3339).
 	//
 	// Examples: 2026-06-02T00:00:00Z
@@ -4909,11 +5175,35 @@ type NetworkVolumeBillingRecord struct {
 	// Examples: 2026-06-01T00:00:00Z
 	StartTime time.Time `json:"startTime"`
 
+	// TimeBilledMs Storage time billed for the volume in the bucket, in milliseconds. Volumes are billed hourly, so this is a whole number of hours. While the size stays the same, GB-hours are diskSpaceBilledGb × timeBilledMs / 3,600,000.
+	//
+	//
+	// Examples: 86400000
+	TimeBilledMs int64 `json:"timeBilledMs"`
+
 	// TotalAmount Total network volume cost in USD for the bucket, across standard and high-performance storage.
 	//
 	//
 	// Examples: 5.79
 	TotalAmount float64 `json:"totalAmount"`
+}
+
+// NetworkVolumePrice Price of a new network volume in this data center, in USD per GB per
+// month, for each type in `networkVolumeTypes`; a type the data center
+// does not offer has no price. It is the rate the caller's account is
+// billed for a volume created now, account-specific rates included. An
+// account billed under a postpaid contract may be charged that
+// contract's rates instead.
+type NetworkVolumePrice struct {
+	// HighPerformancePerGbMonth `HIGH_PERFORMANCE` network volumes.
+	//
+	// Examples: 0.14
+	HighPerformancePerGbMonth *float64 `json:"highPerformancePerGbMonth,omitempty"`
+
+	// StandardPerGbMonth `STANDARD` network volumes.
+	//
+	// Examples: 0.09
+	StandardPerGbMonth *float64 `json:"standardPerGbMonth,omitempty"`
 }
 
 // Organization The authenticated caller's current organization. Its role and groups are the caller's membership in this organization.
@@ -5210,7 +5500,10 @@ type Pod struct {
 	// Examples: US-TX-3
 	DataCenterId *string `json:"dataCenterId"`
 
-	// Disk Container disk in GB (ephemeral, wiped on restart)
+	// Disk Container disk in GB (ephemeral, wiped on restart). On CPU, bounded
+	// by the selected vCPU count times `maxContainerDiskGbPerVcpu` from
+	// `GET /v2/catalog/cpus`; a larger value is a 400.
+	//
 	//
 	// Examples: 50
 	Disk int `json:"disk"`
@@ -5271,7 +5564,8 @@ type Pod struct {
 	//
 	//
 	// Examples: null
-	Registry *string `json:"registry"`
+	Registry *string     `json:"registry"`
+	Restarts PodRestarts `json:"restarts"`
 
 	// Runtime Live utilization metrics. Null when the pod is not RUNNING, and when listing pods with `GET /v2/pods`; fetch a single pod by ID to obtain metrics.
 	Runtime *PodRuntime `json:"runtime"`
@@ -5291,6 +5585,11 @@ type Pod struct {
 	// - `TERMINATED`   — pod has been permanently deleted
 	Status PodStatus `json:"status"`
 
+	// StopAt When the pod will be stopped automatically. Null when no stop is scheduled. Every stop clears it.
+	//
+	// Examples: 2026-11-16T21:00:00Z
+	StopAt *time.Time `json:"stopAt"`
+
 	// Tags The tags on this resource that are visible to the caller. Keys and values are returned exactly as stored. Tags under the reserved `runpod:` prefix, such as the cost center, are never listed here. Absent when the resource's tags are unavailable to the caller; an empty array means none are visible.
 	Tags *ResourceTags `json:"tags,omitempty"`
 
@@ -5307,6 +5606,9 @@ type PodAction string
 type PodActionRequest struct {
 	// Action State transition to trigger on a pod.
 	Action PodAction `json:"action"`
+
+	// StopAt When to stop the started pod automatically, in the future. Valid only with `"action": "start"`; a `start` without it starts the pod with no automatic stop. `restart` keeps the pod's current `stopAt`, and answers `409` if that is less than a minute away. If another request started the pod first, the answer is `409` and `stopAt` is not set; set it with `PATCH /v2/pods/{id}`.
+	StopAt *time.Time `json:"stopAt,omitempty"`
 }
 
 // PodBillingAmounts Pod cost components covering both GPU and CPU pods. Backs a record's amounts and the metadata totals.
@@ -5352,6 +5654,9 @@ type PodBillingQuery struct {
 	// Examples: 2026-06-02T00:00:00Z
 	EndTime time.Time `json:"endTime"`
 
+	// GpuTypeId The gpuTypeId filter applied, if any.
+	GpuTypeId *string `json:"gpuTypeId,omitempty"`
+
 	// PodId The podId filter applied, if any.
 	PodId *string `json:"podId,omitempty"`
 
@@ -5368,6 +5673,12 @@ type PodBillingRecord struct {
 
 	// DiskAmount Pod disk cost in USD for the bucket.
 	DiskAmount float64 `json:"diskAmount"`
+
+	// DiskSpaceBilledGb Largest container disk size billed for the pod in the bucket, in GB; the pod volume is not included. A size, not usage: it does not grow with the length of the bucket.
+	//
+	//
+	// Examples: 50
+	DiskSpaceBilledGb int `json:"diskSpaceBilledGb"`
 
 	// EndTime End of the range, exclusive (RFC 3339).
 	//
@@ -5387,6 +5698,11 @@ type PodBillingRecord struct {
 	//
 	// Examples: 2026-06-01T00:00:00Z
 	StartTime time.Time `json:"startTime"`
+
+	// TimeBilledMs Compute time billed for the pod in the bucket, in milliseconds.
+	//
+	// Examples: 43200000
+	TimeBilledMs int64 `json:"timeBilledMs"`
 
 	// TotalAmount Total pod cost in USD for the bucket.
 	//
@@ -5417,6 +5733,27 @@ type PodCluster struct {
 
 // PodClusterRole A cluster member's role. Assigned for SLURM and RAY clusters; omitted for TRAINING/APPLICATION members.
 type PodClusterRole string
+
+// PodDiskPrice Pod disk prices in USD per GB per month, charged on top of the GPU or
+// CPU price and the same in every data center. Container disk is the
+// pod's `disk`; volume disk is its `mounts.persistent`. A pod on a
+// reserved private pool is not charged for disk.
+type PodDiskPrice struct {
+	// ContainerDiskPerGbMonth Container disk while the pod runs. A stopped pod's container disk is not charged.
+	//
+	// Examples: 0.1
+	ContainerDiskPerGbMonth float64 `json:"containerDiskPerGbMonth"`
+
+	// VolumeDiskRunningPerGbMonth Volume disk while the pod runs.
+	//
+	// Examples: 0.1
+	VolumeDiskRunningPerGbMonth float64 `json:"volumeDiskRunningPerGbMonth"`
+
+	// VolumeDiskStoppedPerGbMonth Volume disk while the pod is stopped.
+	//
+	// Examples: 0.2
+	VolumeDiskStoppedPerGbMonth float64 `json:"volumeDiskStoppedPerGbMonth"`
+}
 
 // PodExecRequest defines model for PodExecRequest.
 type PodExecRequest struct {
@@ -5472,8 +5809,12 @@ type PodExecResult struct {
 	// replaced. Capped at 1 MiB; see `truncated`.
 	Stdout string `json:"stdout"`
 
-	// TimedOut The call stopped waiting at `timeoutSeconds`. It does not mean the
-	// command was stopped: it may still be running inside the container.
+	// TimedOut The call stopped waiting at `timeoutSeconds` and returned the
+	// output read so far. A command still running then is stopped, but
+	// only the command's own process: processes it started keep running,
+	// and on a pod whose runtime isolates it from the host, such as
+	// gVisor or Kata Containers, so does the command. The host can also
+	// fail to stop it, and the result does not say so.
 	TimedOut bool `json:"timedOut"`
 
 	// Truncated `stdout` or `stderr` reached the 1 MiB cap and was cut.
@@ -5587,6 +5928,69 @@ type PodQueueOptions struct {
 	//
 	// Examples: 2026-06-02T08:00:00Z
 	StartsAt *time.Time `json:"startsAt,omitempty"`
+}
+
+// PodRestartPolicy What happens when the container's main process exits.
+// - `ALWAYS`     — restart after any exit, up to `restarts.max` times (default).
+// - `ON_FAILURE` — restart only after a non-zero exit, up to `restarts.max` times.
+// - `NEVER`      — never restart. When the container exits and won't be restarted, the pod is stopped, or
+// terminated if `restarts.terminateOnExit` is true.
+//
+// On most templates PID 1 is a start script, so your own script finishing
+// doesn't exit the container, and exec'd commands never do.
+type PodRestartPolicy string
+
+// PodRestarts defines model for PodRestarts.
+type PodRestarts struct {
+	// Count Restarts the host has made under the restart policy since the container was last (re)started.
+	//
+	// Examples: 0
+	Count int `json:"count"`
+
+	// LastExitCode Exit code of the container's most recent exit. Kept across stop and start. Null if the container has never exited.
+	//
+	// Examples: 0
+	LastExitCode *int `json:"lastExitCode"`
+
+	// Max Maximum number of times the pod is allowed to restart before being stopped (or terminated if `terminateOnExit` is `true`).
+	//
+	// Examples: 3
+	Max *int `json:"max"`
+
+	// Policy What happens when the container's main process exits.
+	// - `ALWAYS`     — restart after any exit, up to `restarts.max` times (default).
+	// - `ON_FAILURE` — restart only after a non-zero exit, up to `restarts.max` times.
+	// - `NEVER`      — never restart. When the container exits and won't be restarted, the pod is stopped, or
+	// terminated if `restarts.terminateOnExit` is true.
+	//
+	// On most templates PID 1 is a start script, so your own script finishing
+	// doesn't exit the container, and exec'd commands never do.
+	Policy PodRestartPolicy `json:"policy"`
+
+	// TerminateOnExit Terminate the pod instead of stopping it when the container exits and won't be restarted. Terminating deletes the pod, its container disk and its volume disk.
+	//
+	// Examples: true
+	TerminateOnExit bool `json:"terminateOnExit"`
+}
+
+// PodRestartsInput defines model for PodRestartsInput.
+type PodRestartsInput struct {
+	// Max Not allowed with `policy: NEVER`. Omit for no cap.
+	Max             *int              `json:"max,omitempty"`
+	Policy          *PodRestartPolicy `json:"policy,omitempty"`
+	TerminateOnExit *bool             `json:"terminateOnExit,omitempty"`
+}
+
+// PodRestartsPatch A missing field is left unchanged. `null` resets a field to its default.
+type PodRestartsPatch struct {
+	// Max `null` removes the cap. Not allowed when the resulting policy is `NEVER`. On its own, it applies to the pod's current policy.
+	Max nullable.Nullable[int] `json:"max,omitempty"`
+
+	// Policy `null` resets to `ALWAYS`. `NEVER` also removes the cap.
+	Policy nullable.Nullable[PodRestartPolicy] `json:"policy,omitempty"`
+
+	// TerminateOnExit `null` resets to `false`.
+	TerminateOnExit nullable.Nullable[bool] `json:"terminateOnExit,omitempty"`
 }
 
 // PodRuntime Live utilization metrics for a running pod.
@@ -5997,6 +6401,124 @@ type RolloutSummary struct {
 	WorkersTotal int `json:"workersTotal"`
 }
 
+// S3AccessKeyAuthentication An access key pair. The secret access key is never returned.
+type S3AccessKeyAuthentication struct {
+	// AccessKeyId Examples: AKIAIOSFODNN7EXAMPLE
+	AccessKeyId string `json:"accessKeyId"`
+
+	// Type Authentication discriminator. Always `ACCESS_KEY` for this variant.
+	Type S3AccessKeyAuthenticationType `json:"type"`
+}
+
+// S3AccessKeyAuthenticationType Authentication discriminator. Always `ACCESS_KEY` for this variant.
+type S3AccessKeyAuthenticationType string
+
+// S3AccessKeyAuthenticationInput An access key pair scoped to the bucket. Runpod checks that it can
+// list and read under the prefix before saving it.
+type S3AccessKeyAuthenticationInput struct {
+	// AccessKeyId Examples: AKIAIOSFODNN7EXAMPLE
+	AccessKeyId string `json:"accessKeyId"`
+
+	// SecretAccessKey Write-only; never returned.
+	SecretAccessKey string `json:"secretAccessKey"`
+
+	// Type Authentication discriminator. Always `ACCESS_KEY` for this variant.
+	Type S3AccessKeyAuthenticationInputType `json:"type"`
+}
+
+// S3AccessKeyAuthenticationInputType Authentication discriminator. Always `ACCESS_KEY` for this variant.
+type S3AccessKeyAuthenticationInputType string
+
+// S3Authentication How Runpod authenticates to the bucket — a discriminated union on `type`.
+type S3Authentication struct {
+	union json.RawMessage
+}
+
+// S3AuthenticationInput How Runpod authenticates to the bucket — a discriminated union on `type`.
+type S3AuthenticationInput struct {
+	union json.RawMessage
+}
+
+// S3AuthenticationUpdate defines model for S3AuthenticationUpdate.
+type S3AuthenticationUpdate struct {
+	// Authentication How Runpod authenticates to the bucket — a discriminated union on `type`.
+	Authentication S3AuthenticationInput `json:"authentication"`
+
+	// Protocol The volume's protocol. Always `S3` for this variant.
+	Protocol S3AuthenticationUpdateProtocol `json:"protocol"`
+}
+
+// S3AuthenticationUpdateProtocol The volume's protocol. Always `S3` for this variant.
+type S3AuthenticationUpdateProtocol string
+
+// S3Connection defines model for S3Connection.
+type S3Connection struct {
+	// Authentication How Runpod authenticates to the bucket — a discriminated union on `type`.
+	Authentication S3Authentication `json:"authentication"`
+
+	// Bucket Examples: acme-ml
+	Bucket string `json:"bucket"`
+
+	// EndpointUrl S3 endpoint, such as `https://s3.us-west-004.backblazeb2.com`.
+	// `https://s3.amazonaws.com` when the volume was registered without
+	// one (Amazon S3).
+	//
+	//
+	// Examples: https://s3.us-west-004.backblazeb2.com
+	EndpointUrl string `json:"endpointUrl"`
+
+	// Prefix Key prefix mounted as the volume root; empty for the whole bucket.
+	//
+	// Examples: datasets
+	Prefix string `json:"prefix"`
+
+	// Protocol Connection discriminator. Always `S3` for this variant.
+	Protocol S3ConnectionProtocol `json:"protocol"`
+
+	// Region Bucket region; null when it is detected at mount.
+	//
+	// Examples: us-east-1
+	Region *string `json:"region"`
+}
+
+// S3ConnectionProtocol Connection discriminator. Always `S3` for this variant.
+type S3ConnectionProtocol string
+
+// S3ConnectionInput defines model for S3ConnectionInput.
+type S3ConnectionInput struct {
+	// Authentication How Runpod authenticates to the bucket — a discriminated union on `type`.
+	Authentication S3AuthenticationInput `json:"authentication"`
+
+	// Bucket Bucket name, up to 63 characters.
+	//
+	// Examples: acme-ml
+	Bucket string `json:"bucket"`
+
+	// EndpointUrl S3 endpoint, a public HTTPS address. Omit for Amazon S3.
+	//
+	// Examples: https://s3.us-west-004.backblazeb2.com
+	EndpointUrl *string `json:"endpointUrl,omitempty"`
+
+	// Prefix Key prefix to mount as the volume root. Omit for the whole bucket.
+	// Leading and trailing slashes are dropped: `/datasets/` is stored
+	// as `datasets`.
+	//
+	//
+	// Examples: datasets
+	Prefix *string `json:"prefix,omitempty"`
+
+	// Protocol Connection discriminator. Always `S3` for this variant.
+	Protocol S3ConnectionInputProtocol `json:"protocol"`
+
+	// Region Bucket region. Omit to detect it at mount.
+	//
+	// Examples: us-east-1
+	Region *string `json:"region,omitempty"`
+}
+
+// S3ConnectionInputProtocol Connection discriminator. Always `S3` for this variant.
+type S3ConnectionInputProtocol string
+
 // Secret An account-scoped secret: an encrypted string stored by Runpod, referenced from pod, serverless, and template environment variables with the `{{ RUNPOD_SECRET_<name> }}` placeholder, substituted with the secret's value when the pod or worker boots. The value is write-only and never returned by the API.
 type Secret struct {
 	// CreatedAt When the secret was created
@@ -6068,6 +6590,9 @@ type ServerlessBillingQuery struct {
 	// Examples: 2026-06-02T00:00:00Z
 	EndTime time.Time `json:"endTime"`
 
+	// GpuTypeId The gpuTypeId filter applied, if any.
+	GpuTypeId *string `json:"gpuTypeId,omitempty"`
+
 	// ServerlessId The serverlessId filter applied, if any.
 	ServerlessId *string `json:"serverlessId,omitempty"`
 
@@ -6084,6 +6609,12 @@ type ServerlessBillingRecord struct {
 
 	// DiskAmount Serverless disk cost in USD for the bucket.
 	DiskAmount float64 `json:"diskAmount"`
+
+	// DiskSpaceBilledGb Largest worker disk size billed for the endpoint in the bucket, in GB. A size, not usage: it does not grow with the length of the bucket or the number of workers.
+	//
+	//
+	// Examples: 20
+	DiskSpaceBilledGb int `json:"diskSpaceBilledGb"`
 
 	// EndTime End of the range, exclusive (RFC 3339).
 	//
@@ -6107,6 +6638,12 @@ type ServerlessBillingRecord struct {
 	//
 	// Examples: 2026-06-01T00:00:00Z
 	StartTime time.Time `json:"startTime"`
+
+	// TimeBilledMs Worker time billed for the endpoint in the bucket, summed across its workers, in milliseconds.
+	//
+	//
+	// Examples: 3600000
+	TimeBilledMs int64 `json:"timeBilledMs"`
 
 	// TotalAmount Total serverless cost in USD for the bucket.
 	//
@@ -6215,7 +6752,10 @@ type Template struct {
 	// Examples: ["--model","meta-llama/Llama-3-8B","--max-model-len","8192"]
 	Cmd *[]string `json:"cmd,omitempty"`
 
-	// Disk Container disk in GB (ephemeral, wiped on restart)
+	// Disk Container disk in GB (ephemeral, wiped on restart). On CPU, bounded
+	// by the selected vCPU count times `maxContainerDiskGbPerVcpu` from
+	// `GET /v2/catalog/cpus`; a larger value is a 400.
+	//
 	//
 	// Examples: 50
 	Disk int `json:"disk"`
@@ -6441,7 +6981,10 @@ type UpdateEndpointRequest struct {
 	// DataCenterIds Preferred data centers for placement. Omit or pass an empty array to let the scheduler choose.
 	DataCenterIds *[]string `json:"dataCenterIds,omitempty"`
 
-	// Disk Container disk in GB (ephemeral, wiped on restart)
+	// Disk Container disk in GB (ephemeral, wiped on restart). On CPU, bounded
+	// by the selected vCPU count times `maxContainerDiskGbPerVcpu` from
+	// `GET /v2/catalog/cpus`; a larger value is a 400.
+	//
 	//
 	// Examples: 50
 	Disk *int `json:"disk,omitempty"`
@@ -6533,6 +7076,23 @@ type UpdateEndpointRequest struct {
 	Workers    *EndpointWorkers `json:"workers,omitempty"`
 }
 
+// UpdateExternalVolumeAuthenticationRequest The volume's new authentication, under the volume's `protocol` — a
+// discriminated union on `protocol`.
+type UpdateExternalVolumeAuthenticationRequest struct {
+	union json.RawMessage
+}
+
+// UpdateExternalVolumeRequest Only the provided fields are updated. At least one field must be
+// present; an empty body is rejected. The connection is fixed at
+// registration: register the storage again to change it.
+type UpdateExternalVolumeRequest struct {
+	// Name New human-readable name, 1–191 characters with at least one non-whitespace character. Leading and trailing whitespace is trimmed.
+	//
+	//
+	// Examples: renamed-volume
+	Name *string `json:"name,omitempty"`
+}
+
 // UpdateGlobalVolumeRequest Only the provided fields are updated. At least one field must be
 // present; an empty body is rejected.
 type UpdateGlobalVolumeRequest struct {
@@ -6609,6 +7169,11 @@ type UpdateOrganizationUserRequest struct {
 // mounted (or unmounts them all in the same request), and it can only
 // grow. Removing a volume disk is not supported yet.
 type UpdatePodMounts struct {
+	// External External volumes to mount, move, or unmount. Up to 2 entries, so a
+	// request can swap the external volume. Afterwards the pod can hold
+	// at most one global or external volume.
+	External *[]ExternalMountPatch `json:"external,omitempty"`
+
 	// Global Global volumes to mount, move, or unmount. Up to 2 entries, so a
 	// request can swap the global volume; the pod can still hold at
 	// most 1 afterwards.
@@ -6643,7 +7208,10 @@ type UpdatePodRequest struct {
 	// Examples: ["--model","meta-llama/Llama-3-8B","--max-model-len","8192"]
 	Cmd *[]string `json:"cmd,omitempty"`
 
-	// Disk Container disk in GB (ephemeral, wiped on restart)
+	// Disk Container disk in GB (ephemeral, wiped on restart). On CPU, bounded
+	// by the selected vCPU count times `maxContainerDiskGbPerVcpu` from
+	// `GET /v2/catalog/cpus`; a larger value is a 400.
+	//
 	//
 	// Examples: 50
 	Disk *int `json:"disk,omitempty"`
@@ -6709,6 +7277,12 @@ type UpdatePodRequest struct {
 	//
 	// Examples: null
 	Registry *string `json:"registry,omitempty"`
+
+	// Restarts Fields inside are merged into the pod's current values. `null` resets `policy`, `max` and `terminateOnExit` to their defaults.
+	Restarts nullable.Nullable[PodRestartsPatch] `json:"restarts,omitempty"`
+
+	// StopAt Set, change or clear (`null`) the time the pod is stopped automatically. RFC 3339 with a timezone offset, in the future. Rejected on a stopped pod. `stopAt` and `restarts` never restart the pod. They are applied before the other fields; if the other fields then fail, the error says so and the lifecycle change stays.
+	StopAt nullable.Nullable[time.Time] `json:"stopAt,omitempty"`
 
 	// TemplateId ID of a pod template whose container settings are applied as
 	// if they were provided in this PATCH body (image, args, disk,
@@ -6799,7 +7373,10 @@ type UpdateTemplateRequest struct {
 	// Examples: ["--model","meta-llama/Llama-3-8B","--max-model-len","8192"]
 	Cmd *[]string `json:"cmd,omitempty"`
 
-	// Disk Container disk in GB (ephemeral, wiped on restart)
+	// Disk Container disk in GB (ephemeral, wiped on restart). On CPU, bounded
+	// by the selected vCPU count times `maxContainerDiskGbPerVcpu` from
+	// `GET /v2/catalog/cpus`; a larger value is a 400.
+	//
 	//
 	// Examples: 50
 	Disk *int `json:"disk,omitempty"`
@@ -7005,6 +7582,9 @@ type AuditLogStartTime = time.Time
 // BillingEndTime defines model for BillingEndTime.
 type BillingEndTime = time.Time
 
+// BillingGpuTypeId defines model for BillingGpuTypeId.
+type BillingGpuTypeId = string
+
 // BillingLastN defines model for BillingLastN.
 type BillingLastN = int
 
@@ -7046,6 +7626,9 @@ type GpuCountFilter = int
 
 // GpuProductFilter defines model for GpuProductFilter.
 type GpuProductFilter = []Product
+
+// IdempotencyKey defines model for IdempotencyKey.
+type IdempotencyKey = string
 
 // LogLastEventID defines model for LogLastEventID.
 type LogLastEventID = time.Time
@@ -7290,6 +7873,136 @@ func (t *EndpointScaling) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsS3Connection returns the union data inside the ExternalVolumeConnection as a S3Connection
+func (t ExternalVolumeConnection) AsS3Connection() (S3Connection, error) {
+	var body S3Connection
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromS3Connection overwrites any union data inside the ExternalVolumeConnection as the provided S3Connection
+func (t *ExternalVolumeConnection) FromS3Connection(v S3Connection) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"protocol":"S3"}`))
+	t.union = b
+	return err
+}
+
+// MergeS3Connection performs a merge with any union data inside the ExternalVolumeConnection, using the provided S3Connection
+func (t *ExternalVolumeConnection) MergeS3Connection(v S3Connection) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"protocol":"S3"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ExternalVolumeConnection) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"protocol"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t ExternalVolumeConnection) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "S3":
+		return t.AsS3Connection()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t ExternalVolumeConnection) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ExternalVolumeConnection) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsS3ConnectionInput returns the union data inside the ExternalVolumeConnectionInput as a S3ConnectionInput
+func (t ExternalVolumeConnectionInput) AsS3ConnectionInput() (S3ConnectionInput, error) {
+	var body S3ConnectionInput
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromS3ConnectionInput overwrites any union data inside the ExternalVolumeConnectionInput as the provided S3ConnectionInput
+func (t *ExternalVolumeConnectionInput) FromS3ConnectionInput(v S3ConnectionInput) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"protocol":"S3"}`))
+	t.union = b
+	return err
+}
+
+// MergeS3ConnectionInput performs a merge with any union data inside the ExternalVolumeConnectionInput, using the provided S3ConnectionInput
+func (t *ExternalVolumeConnectionInput) MergeS3ConnectionInput(v S3ConnectionInput) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"protocol":"S3"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ExternalVolumeConnectionInput) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"protocol"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t ExternalVolumeConnectionInput) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "S3":
+		return t.AsS3ConnectionInput()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t ExternalVolumeConnectionInput) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ExternalVolumeConnectionInput) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsBuiltinOrganizationRole returns the union data inside the OrganizationRole as a BuiltinOrganizationRole
 func (t OrganizationRole) AsBuiltinOrganizationRole() (BuiltinOrganizationRole, error) {
 	var body BuiltinOrganizationRole
@@ -7387,6 +8100,201 @@ func (t OrganizationRole) MarshalJSON() ([]byte, error) {
 }
 
 func (t *OrganizationRole) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsS3AccessKeyAuthentication returns the union data inside the S3Authentication as a S3AccessKeyAuthentication
+func (t S3Authentication) AsS3AccessKeyAuthentication() (S3AccessKeyAuthentication, error) {
+	var body S3AccessKeyAuthentication
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromS3AccessKeyAuthentication overwrites any union data inside the S3Authentication as the provided S3AccessKeyAuthentication
+func (t *S3Authentication) FromS3AccessKeyAuthentication(v S3AccessKeyAuthentication) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"ACCESS_KEY"}`))
+	t.union = b
+	return err
+}
+
+// MergeS3AccessKeyAuthentication performs a merge with any union data inside the S3Authentication, using the provided S3AccessKeyAuthentication
+func (t *S3Authentication) MergeS3AccessKeyAuthentication(v S3AccessKeyAuthentication) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"ACCESS_KEY"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t S3Authentication) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"type"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t S3Authentication) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "ACCESS_KEY":
+		return t.AsS3AccessKeyAuthentication()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t S3Authentication) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *S3Authentication) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsS3AccessKeyAuthenticationInput returns the union data inside the S3AuthenticationInput as a S3AccessKeyAuthenticationInput
+func (t S3AuthenticationInput) AsS3AccessKeyAuthenticationInput() (S3AccessKeyAuthenticationInput, error) {
+	var body S3AccessKeyAuthenticationInput
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromS3AccessKeyAuthenticationInput overwrites any union data inside the S3AuthenticationInput as the provided S3AccessKeyAuthenticationInput
+func (t *S3AuthenticationInput) FromS3AccessKeyAuthenticationInput(v S3AccessKeyAuthenticationInput) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"ACCESS_KEY"}`))
+	t.union = b
+	return err
+}
+
+// MergeS3AccessKeyAuthenticationInput performs a merge with any union data inside the S3AuthenticationInput, using the provided S3AccessKeyAuthenticationInput
+func (t *S3AuthenticationInput) MergeS3AccessKeyAuthenticationInput(v S3AccessKeyAuthenticationInput) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"ACCESS_KEY"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t S3AuthenticationInput) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"type"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t S3AuthenticationInput) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "ACCESS_KEY":
+		return t.AsS3AccessKeyAuthenticationInput()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t S3AuthenticationInput) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *S3AuthenticationInput) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsS3AuthenticationUpdate returns the union data inside the UpdateExternalVolumeAuthenticationRequest as a S3AuthenticationUpdate
+func (t UpdateExternalVolumeAuthenticationRequest) AsS3AuthenticationUpdate() (S3AuthenticationUpdate, error) {
+	var body S3AuthenticationUpdate
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromS3AuthenticationUpdate overwrites any union data inside the UpdateExternalVolumeAuthenticationRequest as the provided S3AuthenticationUpdate
+func (t *UpdateExternalVolumeAuthenticationRequest) FromS3AuthenticationUpdate(v S3AuthenticationUpdate) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"protocol":"S3"}`))
+	t.union = b
+	return err
+}
+
+// MergeS3AuthenticationUpdate performs a merge with any union data inside the UpdateExternalVolumeAuthenticationRequest, using the provided S3AuthenticationUpdate
+func (t *UpdateExternalVolumeAuthenticationRequest) MergeS3AuthenticationUpdate(v S3AuthenticationUpdate) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"protocol":"S3"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t UpdateExternalVolumeAuthenticationRequest) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"protocol"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t UpdateExternalVolumeAuthenticationRequest) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "S3":
+		return t.AsS3AuthenticationUpdate()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t UpdateExternalVolumeAuthenticationRequest) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *UpdateExternalVolumeAuthenticationRequest) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

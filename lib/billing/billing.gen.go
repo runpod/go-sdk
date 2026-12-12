@@ -98,6 +98,9 @@ type ListPodBillingParams struct {
 
 	// PodId Filter to a specific pod (GPU or CPU).
 	PodId *string `form:"podId,omitempty" json:"podId,omitempty"`
+
+	// GpuTypeId Filter to spend on one GPU type, as returned by GET /v2/catalog/gpus. CPU pods and CPU serverless workers have no GPU type, so their spend is left out when this is set.
+	GpuTypeId *externalRef0.BillingGpuTypeId `form:"gpuTypeId,omitempty" json:"gpuTypeId,omitempty"`
 }
 
 // ListServerlessBillingParams defines parameters for ListServerlessBilling.
@@ -116,6 +119,9 @@ type ListServerlessBillingParams struct {
 
 	// ServerlessId Filter to a specific serverless endpoint.
 	ServerlessId *string `form:"serverlessId,omitempty" json:"serverlessId,omitempty"`
+
+	// GpuTypeId Filter to spend on one GPU type, as returned by GET /v2/catalog/gpus. CPU pods and CPU serverless workers have no GPU type, so their spend is left out when this is set.
+	GpuTypeId *externalRef0.BillingGpuTypeId `form:"gpuTypeId,omitempty" json:"gpuTypeId,omitempty"`
 }
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
@@ -222,21 +228,21 @@ type ClientInterface interface {
 
 	// ListNetworkVolumeBilling Get network volume billing history
 	//
-	// Returns network volume billing history for the authenticated user, split into time buckets by startTime/endTime with bucketSize or by lastN recent buckets. Use networkVolumeId to filter to one volume; without it, records are emitted per volume per bucket. Each record includes standard storage, high-performance storage, and total amounts, while metadata reports the resolved query, distinct volume count, and totals across the returned records.
+	// Returns network volume billing history for the authenticated user, split into time buckets by startTime/endTime with bucketSize or by lastN recent buckets. Use networkVolumeId to filter to one volume; without it, records are emitted per volume per bucket. Each record includes standard storage, high-performance storage, and total amounts, plus the storage time and volume size billed, while metadata reports the resolved query, distinct volume count, and totals across the returned records.
 	//
 	// Corresponds with GET /v2/billing/network-volumes (the `ListNetworkVolumeBilling` operationId).
 	ListNetworkVolumeBilling(ctx context.Context, params *ListNetworkVolumeBillingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListPodBilling Get pod billing history
 	//
-	// Returns pod-only billing detail for the authenticated user, split into time buckets by startTime/endTime with bucketSize or by lastN recent buckets. Use podId to narrow the response to one GPU or CPU pod; without it, records are emitted per pod per bucket. Each record includes podId, GPU, CPU, disk, and total amounts, while metadata echoes the resolved query and totals across the pod records. Use listBilling when you need aggregate spend across every billable resource family.
+	// Returns pod-only billing detail for the authenticated user, split into time buckets by startTime/endTime with bucketSize or by lastN recent buckets. Use podId to narrow the response to one GPU or CPU pod; without it, records are emitted per pod per bucket; gpuTypeId narrows it to one GPU type. Each record includes podId, GPU, CPU, disk, and total amounts, plus the time and disk size billed, while metadata echoes the resolved query and totals across the pod records. Use listBilling when you need aggregate spend across every billable resource family.
 	//
 	// Corresponds with GET /v2/billing/pods (the `ListPodBilling` operationId).
 	ListPodBilling(ctx context.Context, params *ListPodBillingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListServerlessBilling Get serverless billing history
 	//
-	// Returns serverless endpoint billing detail for the authenticated user, split into time buckets by startTime/endTime with bucketSize or by lastN recent buckets. Use serverlessId to filter to one endpoint; without it, records are emitted per serverless endpoint per bucket. Each record reports endpoint-level GPU, CPU, disk, and total amounts. This is distinct from pod billing, which covers standalone GPU and CPU pod costs rather than serverless endpoint workloads.
+	// Returns serverless endpoint billing detail for the authenticated user, split into time buckets by startTime/endTime with bucketSize or by lastN recent buckets. Use serverlessId to filter to one endpoint; without it, records are emitted per serverless endpoint per bucket; gpuTypeId narrows it to one GPU type. Each record reports endpoint-level GPU, CPU, disk, and total amounts, plus the worker time and disk size billed. This is distinct from pod billing, which covers standalone GPU and CPU pod costs rather than serverless endpoint workloads.
 	//
 	// Corresponds with GET /v2/billing/serverless (the `ListServerlessBilling` operationId).
 	ListServerlessBilling(ctx context.Context, params *ListServerlessBillingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -312,7 +318,7 @@ func (c *Client) ListEndpointBilling(ctx context.Context, params *ListEndpointBi
 
 // ListNetworkVolumeBilling Get network volume billing history
 //
-// Returns network volume billing history for the authenticated user, split into time buckets by startTime/endTime with bucketSize or by lastN recent buckets. Use networkVolumeId to filter to one volume; without it, records are emitted per volume per bucket. Each record includes standard storage, high-performance storage, and total amounts, while metadata reports the resolved query, distinct volume count, and totals across the returned records.
+// Returns network volume billing history for the authenticated user, split into time buckets by startTime/endTime with bucketSize or by lastN recent buckets. Use networkVolumeId to filter to one volume; without it, records are emitted per volume per bucket. Each record includes standard storage, high-performance storage, and total amounts, plus the storage time and volume size billed, while metadata reports the resolved query, distinct volume count, and totals across the returned records.
 //
 // Corresponds with GET /v2/billing/network-volumes (the `ListNetworkVolumeBilling` operationId).
 func (c *Client) ListNetworkVolumeBilling(ctx context.Context, params *ListNetworkVolumeBillingParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -329,7 +335,7 @@ func (c *Client) ListNetworkVolumeBilling(ctx context.Context, params *ListNetwo
 
 // ListPodBilling Get pod billing history
 //
-// Returns pod-only billing detail for the authenticated user, split into time buckets by startTime/endTime with bucketSize or by lastN recent buckets. Use podId to narrow the response to one GPU or CPU pod; without it, records are emitted per pod per bucket. Each record includes podId, GPU, CPU, disk, and total amounts, while metadata echoes the resolved query and totals across the pod records. Use listBilling when you need aggregate spend across every billable resource family.
+// Returns pod-only billing detail for the authenticated user, split into time buckets by startTime/endTime with bucketSize or by lastN recent buckets. Use podId to narrow the response to one GPU or CPU pod; without it, records are emitted per pod per bucket; gpuTypeId narrows it to one GPU type. Each record includes podId, GPU, CPU, disk, and total amounts, plus the time and disk size billed, while metadata echoes the resolved query and totals across the pod records. Use listBilling when you need aggregate spend across every billable resource family.
 //
 // Corresponds with GET /v2/billing/pods (the `ListPodBilling` operationId).
 func (c *Client) ListPodBilling(ctx context.Context, params *ListPodBillingParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -346,7 +352,7 @@ func (c *Client) ListPodBilling(ctx context.Context, params *ListPodBillingParam
 
 // ListServerlessBilling Get serverless billing history
 //
-// Returns serverless endpoint billing detail for the authenticated user, split into time buckets by startTime/endTime with bucketSize or by lastN recent buckets. Use serverlessId to filter to one endpoint; without it, records are emitted per serverless endpoint per bucket. Each record reports endpoint-level GPU, CPU, disk, and total amounts. This is distinct from pod billing, which covers standalone GPU and CPU pod costs rather than serverless endpoint workloads.
+// Returns serverless endpoint billing detail for the authenticated user, split into time buckets by startTime/endTime with bucketSize or by lastN recent buckets. Use serverlessId to filter to one endpoint; without it, records are emitted per serverless endpoint per bucket; gpuTypeId narrows it to one GPU type. Each record reports endpoint-level GPU, CPU, disk, and total amounts, plus the worker time and disk size billed. This is distinct from pod billing, which covers standalone GPU and CPU pod costs rather than serverless endpoint workloads.
 //
 // Corresponds with GET /v2/billing/serverless (the `ListServerlessBilling` operationId).
 func (c *Client) ListServerlessBilling(ctx context.Context, params *ListServerlessBillingParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -860,6 +866,18 @@ func NewListPodBillingRequest(server string, params *ListPodBillingParams) (*htt
 
 		}
 
+		if params.GpuTypeId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "gpuTypeId", *params.GpuTypeId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -953,6 +971,18 @@ func NewListServerlessBillingRequest(server string, params *ListServerlessBillin
 		if params.ServerlessId != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "serverlessId", *params.ServerlessId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.GpuTypeId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "gpuTypeId", *params.GpuTypeId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -1058,7 +1088,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListNetworkVolumeBillingWithResponse Get network volume billing history
 	//
-	// Returns network volume billing history for the authenticated user, split into time buckets by startTime/endTime with bucketSize or by lastN recent buckets. Use networkVolumeId to filter to one volume; without it, records are emitted per volume per bucket. Each record includes standard storage, high-performance storage, and total amounts, while metadata reports the resolved query, distinct volume count, and totals across the returned records.
+	// Returns network volume billing history for the authenticated user, split into time buckets by startTime/endTime with bucketSize or by lastN recent buckets. Use networkVolumeId to filter to one volume; without it, records are emitted per volume per bucket. Each record includes standard storage, high-performance storage, and total amounts, plus the storage time and volume size billed, while metadata reports the resolved query, distinct volume count, and totals across the returned records.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -1067,7 +1097,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListPodBillingWithResponse Get pod billing history
 	//
-	// Returns pod-only billing detail for the authenticated user, split into time buckets by startTime/endTime with bucketSize or by lastN recent buckets. Use podId to narrow the response to one GPU or CPU pod; without it, records are emitted per pod per bucket. Each record includes podId, GPU, CPU, disk, and total amounts, while metadata echoes the resolved query and totals across the pod records. Use listBilling when you need aggregate spend across every billable resource family.
+	// Returns pod-only billing detail for the authenticated user, split into time buckets by startTime/endTime with bucketSize or by lastN recent buckets. Use podId to narrow the response to one GPU or CPU pod; without it, records are emitted per pod per bucket; gpuTypeId narrows it to one GPU type. Each record includes podId, GPU, CPU, disk, and total amounts, plus the time and disk size billed, while metadata echoes the resolved query and totals across the pod records. Use listBilling when you need aggregate spend across every billable resource family.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -1076,7 +1106,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListServerlessBillingWithResponse Get serverless billing history
 	//
-	// Returns serverless endpoint billing detail for the authenticated user, split into time buckets by startTime/endTime with bucketSize or by lastN recent buckets. Use serverlessId to filter to one endpoint; without it, records are emitted per serverless endpoint per bucket. Each record reports endpoint-level GPU, CPU, disk, and total amounts. This is distinct from pod billing, which covers standalone GPU and CPU pod costs rather than serverless endpoint workloads.
+	// Returns serverless endpoint billing detail for the authenticated user, split into time buckets by startTime/endTime with bucketSize or by lastN recent buckets. Use serverlessId to filter to one endpoint; without it, records are emitted per serverless endpoint per bucket; gpuTypeId narrows it to one GPU type. Each record reports endpoint-level GPU, CPU, disk, and total amounts, plus the worker time and disk size billed. This is distinct from pod billing, which covers standalone GPU and CPU pod costs rather than serverless endpoint workloads.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -1875,7 +1905,7 @@ func (c *ClientWithResponses) ListEndpointBillingWithResponse(ctx context.Contex
 
 // ListNetworkVolumeBillingWithResponse Get network volume billing history
 //
-// Returns network volume billing history for the authenticated user, split into time buckets by startTime/endTime with bucketSize or by lastN recent buckets. Use networkVolumeId to filter to one volume; without it, records are emitted per volume per bucket. Each record includes standard storage, high-performance storage, and total amounts, while metadata reports the resolved query, distinct volume count, and totals across the returned records.
+// Returns network volume billing history for the authenticated user, split into time buckets by startTime/endTime with bucketSize or by lastN recent buckets. Use networkVolumeId to filter to one volume; without it, records are emitted per volume per bucket. Each record includes standard storage, high-performance storage, and total amounts, plus the storage time and volume size billed, while metadata reports the resolved query, distinct volume count, and totals across the returned records.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -1890,7 +1920,7 @@ func (c *ClientWithResponses) ListNetworkVolumeBillingWithResponse(ctx context.C
 
 // ListPodBillingWithResponse Get pod billing history
 //
-// Returns pod-only billing detail for the authenticated user, split into time buckets by startTime/endTime with bucketSize or by lastN recent buckets. Use podId to narrow the response to one GPU or CPU pod; without it, records are emitted per pod per bucket. Each record includes podId, GPU, CPU, disk, and total amounts, while metadata echoes the resolved query and totals across the pod records. Use listBilling when you need aggregate spend across every billable resource family.
+// Returns pod-only billing detail for the authenticated user, split into time buckets by startTime/endTime with bucketSize or by lastN recent buckets. Use podId to narrow the response to one GPU or CPU pod; without it, records are emitted per pod per bucket; gpuTypeId narrows it to one GPU type. Each record includes podId, GPU, CPU, disk, and total amounts, plus the time and disk size billed, while metadata echoes the resolved query and totals across the pod records. Use listBilling when you need aggregate spend across every billable resource family.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -1905,7 +1935,7 @@ func (c *ClientWithResponses) ListPodBillingWithResponse(ctx context.Context, pa
 
 // ListServerlessBillingWithResponse Get serverless billing history
 //
-// Returns serverless endpoint billing detail for the authenticated user, split into time buckets by startTime/endTime with bucketSize or by lastN recent buckets. Use serverlessId to filter to one endpoint; without it, records are emitted per serverless endpoint per bucket. Each record reports endpoint-level GPU, CPU, disk, and total amounts. This is distinct from pod billing, which covers standalone GPU and CPU pod costs rather than serverless endpoint workloads.
+// Returns serverless endpoint billing detail for the authenticated user, split into time buckets by startTime/endTime with bucketSize or by lastN recent buckets. Use serverlessId to filter to one endpoint; without it, records are emitted per serverless endpoint per bucket; gpuTypeId narrows it to one GPU type. Each record reports endpoint-level GPU, CPU, disk, and total amounts, plus the worker time and disk size billed. This is distinct from pod billing, which covers standalone GPU and CPU pod costs rather than serverless endpoint workloads.
 //
 // Returns a wrapper object for the known response body format(s).
 //
